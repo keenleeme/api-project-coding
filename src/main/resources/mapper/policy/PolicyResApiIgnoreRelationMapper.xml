@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.fragility.mapper.PolicyResApiIgnoreRelationMapper">
+  <select id="findEnablePolicyIgnoreRuleApiIdList" resultType="java.lang.String">
+    SELECT
+      DISTINCT t1.api_id
+    FROM t_policy_res_api_ignore_relation t1
+           JOIN t_policy_behavior t2 ON t2.policy_behavior_id = t1.policy_id AND t1.policy_class = 'behavior' AND t2.policy_behavior_status = 'enable'
+
+
+    UNION DISTINCT
+
+    SELECT
+      DISTINCT t1.api_id
+    FROM t_policy_res_api_ignore_relation t1
+           JOIN t_policy_fragility t2 ON t2.policy_fragility_id = t1.policy_id AND t1.policy_class = 'fragility' AND t2.policy_fragility_status = 'enable'
+  </select>
+
+
+  <insert id="insertOrDoNothingPolicyIgnoreRuleApiIdList">
+    INSERT INTO t_policy_res_api_ignore_relation
+    (
+      t_policy_res_api_ignore_relation_id,
+      policy_id,
+      policy_class,
+      api_id
+    )
+    <foreach collection="policyResApiIgnoreRelations" item="i" open="VALUES" separator=",">
+      (
+        #{i.tPolicyResApiIgnoreRelationId},
+        #{i.policyId},
+        #{i.policyClass},
+        #{i.apiId}
+      )
+    </foreach>
+    ON CONFLICT("policy_id","api_id") DO NOTHING
+  </insert>
+
+</mapper>

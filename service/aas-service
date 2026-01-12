@@ -1,0 +1,210 @@
+#!/bin/bash
+source /etc/profile.d/aas_env.sh
+
+cd "$(dirname "$0")"
+
+[[ -z "$APPROOT" ]] && APPROOT="/aas"
+app_path="${APPROOT}/srv"
+app_name="aas-service"
+app_file="${app_path}/${app_name}"
+conf_file="${app_file}.conf"
+pid_file="/var/run/${app_name}/${app_name}.pid"
+config_backup_path="/data/config_backup"
+service_cache_path="/data/service_cache"
+ssl_decrypt_key_path="/data/ssl"
+backup_path="/data/backup"
+excel_export_path="/data/excel"
+log_path="/data/logs/aas-service"
+lock_file="/var/run/$(basename $0).lock"
+service_port="55017"
+
+
+function is_running() {
+  "${app_file}" status > /dev/null 2>&1
+}
+
+
+function kill_by_port() {
+  ps -f -p $(fuser -n tcp ${service_port}) 2>/dev/null
+  if [[ $? -eq 0 ]]; then
+    echo "Force kill the process listening on port ${service_port}."
+    fuser -k -9 -n tcp ${service_port}
+  fi
+}
+
+
+function export_xmx() {
+  # total memory in system, with unit of G.
+  sys_mem=$(awk '/MemTotal/ { printf "%d", $2/1024/1024}' /proc/meminfo)
+  xmx_gb=1
+  if [[ $sys_mem -le 8 ]]; then
+    xmx_gb=2
+  elif [[ $sys_mem -le 16 ]]; then
+    xmx_gb=4
+  elif [[ $sys_mem -le 32 ]]; then
+    xmx_gb=8
+  elif [[ $sys_mem -le 64 ]]; then
+    xmx_gb=16
+  else
+    xmx_gb=31
+  fi
+
+  export JAVA_XMX="${xmx_gb}g"
+  echo "using -Xmx${JAVA_XMX}"
+}
+
+
+function export_parallelism() {
+  sys_core=$(nproc)
+  vt_parallel=$(( ($sys_core+3)/4 ))
+
+  export VT_PARALLEL="${vt_parallel}"
+  echo "using parallelism ${VT_PARALLEL}"
+}
+
+# Java崩溃日志，保留10个，删除其他的
+function clean_hs_err_logs() {
+  local pattern="${app_path}/hs_err_pid*.log"
+  local files
+  files=$(ls -1t ${pattern} 2>/dev/null)
+  if [[ -z "${files}" ]]; then
+    return 0
+  fi
+  local to_delete
+  to_delete=$(echo "${files}" | tail -n +11)
+  if [[ -n "${to_delete}" ]]; then
+    echo "remove old hs_err_pid logs"
+    echo "${to_delete}" | xargs -r rm -vf --
+  fi
+}
+
+
+function wait_service_start() {
+  echo "wait for ${app_name} to start."
+  wait_times=0
+  curl_exit_code=-1
+  while [ $curl_exit_code -ne 0 ]; do
+    if [[ $wait_times -gt 300 ]]; then
+      echo "timeout while waiting for ${app_name} to start."
+      return 1
+    fi
+    sleep 1
+    check_alive
+    curl_exit_code=$?
+    if ! $(is_running); then
+      echo "${app_name} start failed."
+      return 1
+    fi
+    wait_times=$((wait_times+1))
+  done
+  echo "${app_name} started successfully."
+}
+
+
+function create_dirs() {
+  # create directory in /data
+  mkdir -p "${config_backup_path}"
+
+  mkdir -p "${service_cache_path}"
+
+  mkdir -p "${log_path}"
+
+  mkdir -p "${ssl_decrypt_key_path}"
+
+  mkdir -p "${backup_path}"
+
+  mkdir -p "${excel_export_path}"
+}
+
+
+
+function check_alive() {
+  curl -k -s -L --max-time 30 'http://127.0.0.1:55017/api/healthCheck' > /dev/null 2>&1
+}
+
+
+function lock_service() {
+  # lock file to prevent duplicate jobs running.
+
+  if (! (hash flock && hash trap) 2>/dev/null); then
+    # ignore if flock or trap not exist
+    return 0
+  fi
+
+  # generate file descriptor of /var/run/aas-service.lock
+  exec {lock_fd}>>${lock_file}
+  # lock /var/run/aas-service.lock before service start
+  flock -n "${lock_fd}" || { echo "Annother task is running at pid $(<${lock_file})." >&2; exit 1; }
+  # print current pid into /var/run/aas-service.lock
+  echo $$ >${lock_file}
+  # unlock /var/run/aas-service.lock before shell exit
+  trap "flock -u ${lock_fd}" EXIT
+}
+
+
+function app_status() {
+  if $(is_running && check_alive); then
+    echo "aas-service     is running"
+    return 0
+  else
+    echo "aas-service     is dead"
+    return 1
+  fi
+}
+
+
+function app_start() {
+  create_dirs
+  export_xmx
+  export_parallelism
+  clean_hs_err_logs
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/aas/srv/rt/lib/server/:/aas/srv/rt/lib/:/aas/backend/pub_lib/:/aas/backend/eng_recv/lib:/aas/backend/pub_lib/
+  "${app_file}" start "$@"
+  wait_service_start
+}
+
+
+function app_stop() {
+  "${app_file}" stop "$@"
+  if $(is_running); then
+    echo "kill ${app_name}"
+    "${app_file}" force-stop
+  fi
+  kill_by_port
+}
+
+
+function app_restart() {
+  app_stop "$@"
+  app_start "$@"
+}
+
+
+case "$1" in
+start)
+  lock_service
+  shift
+  app_start "$@"
+  exit $?
+  ;;
+stop)
+  lock_service
+  shift
+  app_stop "$@"
+  exit $?
+  ;;
+restart)
+  lock_service
+  shift
+  app_restart "$@"
+  exit $?
+  ;;
+status)
+  shift
+  app_status "$@"
+  exit $?
+  ;;
+*)
+  echo "Usage: $0 {start|stop|restart|status}"
+  ;;
+esac

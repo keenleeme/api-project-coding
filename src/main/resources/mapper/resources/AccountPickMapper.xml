@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.AccountPickMapper">
+  <sql id="selectAccountPick">
+    SELECT
+    t1.account_pick_id,
+    TO_CHAR(t1.account_pick_status, 'FM9') accountPickStatus,
+    t1.account_pick_source,
+    t1.account_pick_create_time,
+    STRING_AGG(t2.app_id::TEXT, ',') AS appId,
+    STRING_AGG(t2.app_status::TEXT, ',') AS appStatus,
+    STRING_AGG(t2.app_name_view, ',') AS appName,
+    STRING_AGG(array_to_string(t2.app_ip_port,','),',') AS app_ip_port,
+    STRING_AGG(t2.proto_app::TEXT, ',') AS protoApp,
+    STRING_AGG(t3.api_id::TEXT, ',') AS apiId,
+    STRING_AGG(t3.api_path::TEXT, ',') AS apiPath,
+    STRING_AGG(t3.api_path_segments::TEXT, ',') AS apiPathSegments,
+    STRING_AGG(t3.api_name::TEXT, ',') AS apiName,
+    STRING_AGG(t3.api_type::TEXT, ',') AS apiType,
+    STRING_AGG(t3.api_method::TEXT, ',') AS apiMethod,
+    t1.account_pick_location,
+    t1.account_token_location,
+    t1.account_pick_comment
+    FROM t_account_pick t1
+    JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.accountPickStatus)">
+        AND t1.account_pick_status = #{query.accountPickStatus}
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+               open="AND t2.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+               open="AND t3.api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.accountPickId,',',0, true, true)"
+               open="AND t1.account_pick_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.accountPickComment)">
+        AND t1.account_pick_comment LIKE CONCAT('%', #{query.accountPickComment}::TEXT, '%')
+      </if>
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.account_pick_id
+    ORDER BY t1.account_pick_create_time DESC
+  </sql>
+
+  <update id="updateApiIdByIds">
+    UPDATE t_account_pick
+    SET api_id = #{apiId}
+    <where>
+      <foreach collection="apiIds" open="AND api_id IN(" close=")" separator="," item="i">
+        #{i}
+      </foreach>
+    </where>
+  </update>
+
+  <select id="findAccountPickPage" resultType="com.dbappsecurity.aas.module.resources.entity.AccountPickVO">
+    <include refid="selectAccountPick"/>
+  </select>
+
+  <select id="findAccountPickList" resultType="com.dbappsecurity.aas.module.resources.entity.AccountPickVO">
+    <include refid="selectAccountPick"/>
+  </select>
+  <select id="getAllEnableAccountPickDispatch"
+          resultType="com.dbappsecurity.aas.module.dispatch.entity.AllAccountPickVO">
+    SELECT
+    t1.account_pick_id,
+    TO_CHAR(t1.account_pick_status, 'FM9') accountPickStatus,
+    t1.account_pick_source,
+    t1.account_pick_create_time,
+    STRING_AGG(t2.app_id::TEXT, ',') AS appId,
+    STRING_AGG(t2.app_status::TEXT, ',') AS appStatus,
+    STRING_AGG(t2.app_name_view::TEXT, ',') AS appName,
+    STRING_AGG(ARRAY_TO_STRING(t2.app_ip_port,','),',') AS appIpPorts,
+    STRING_AGG(t2.proto_app::TEXT, ',') AS protoApp,
+    STRING_AGG(t3.api_id::TEXT, ',') AS apiId,
+    STRING_AGG(t3.api_path::TEXT, ',') AS apiPath,
+    STRING_AGG(t3.api_path_segments::TEXT, ',') AS apiPathSegments,
+    STRING_AGG(t3.api_name::TEXT, ',') AS apiName,
+    STRING_AGG(t3.api_type::TEXT, ',') AS apiType,
+    STRING_AGG(t3.api_method::TEXT, ',') AS apiMethod,
+    t1.account_pick_location,
+    t1.account_token_location,
+    t1.account_pick_comment
+    FROM t_account_pick t1
+    JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    WHERE t1.account_pick_status = 1
+    GROUP BY t1.account_pick_id
+    ORDER BY t1.account_pick_create_time DESC
+  </select>
+
+</mapper>

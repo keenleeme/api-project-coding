@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.search.condition.mapper.SearchConditionMapper">
+  
+  <select id="findSearchConditionByFields" resultType="com.dbappsecurity.aas.module.search.condition.entity.SearchCondition">
+    SELECT
+      search_cond_id,
+      search_cond_name,
+      search_conditon,
+      search_cond_type,
+      search_cond_source,
+      search_cond_create_time,
+      search_cond_order,
+      user_id
+    FROM
+      t_search_condition
+    WHERE
+      search_conditon::TEXT LIKE concat ('%', #{fieldName}::TEXT, '%')
+	  AND search_conditon::TEXT LIKE concat ('%', #{fieldValue}::TEXT, '%')
+  </select>
+</mapper>

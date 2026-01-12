@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.datatag.mapper.DataTagMapper">
+
+  <select id="findDataTagList" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagVO">
+    SELECT
+    data_tag_id,
+    data_tag_name,
+    data_tag_comment,
+    t1.data_tag_category_id,
+    t2.data_tag_category_name dataTagCategoryName,
+    t1.data_tag_grade_id,
+    t3.data_tag_grade_name dataTagGradeName,
+    data_tag_status,
+    data_tag_source,
+    data_tag_recognition_rule,
+    data_tag_sec_value_check_rule,
+    data_tag_filter_rule
+    FROM t_data_tag t1
+    LEFT JOIN t_data_tag_category t2 on t1.data_tag_category_id = t2.data_tag_category_id
+    LEFT JOIN t_data_tag_grade t3 on t1.data_tag_grade_id = t3.data_tag_grade_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dataTagName)">
+        AND t1.data_tag_name LIKE CONCAT('%', #{query.dataTagName}::TEXT, '%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dataTagCategoryId,',')"
+       open="AND t1.data_tag_category_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dataTagGradeId,',')"
+       open="AND t1.data_tag_grade_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dataTagStatus,',')"
+       open="AND t1.data_tag_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dataTagId,',')"
+        open="AND t1.data_tag_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <update id="updateDataTagCategory" parameterType="com.dbappsecurity.aas.module.datatag.entity.DataTag">
+    UPDATE t_data_tag
+    SET data_tag_category_id = #{dataTagCategoryId},
+      data_tag_grade_id = #{dataTagGradeId},
+      update_time = now()
+    WHERE data_tag_id = #{dataTagId}
+  </update>
+
+  <select id="findDataTagOccupancyInfo" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagOccupancyInfoBO">
+    SELECT
+      'fragility' policyType,
+      COUNT(1) policyNum
+    FROM t_policy_fragility
+    WHERE policy_fragility_check_rule ->> 'subItemList' LIKE CONCAT ('%', #{dataTagId}::TEXT, '%')
+    UNION
+    SELECT
+      'behavior' policyType,
+      COUNT(1) policyNum
+    FROM t_policy_behavior
+    WHERE policy_behavior_check_rule ->> 'subItemList' LIKE CONCAT ('%', #{dataTagId}::TEXT, '%')
+  </select>
+
+  <select id="getDataTagNoRepeatDataVolume"
+          resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagNoRepeatDataVolumeBO">
+    SELECT
+    audit_id,
+    toJSONString(data_tag_hit_details) AS dataTagHitDetails
+    FROM log_audit
+    <where>
+      notEmpty(data_tag_hit_details)
+      AND hasAny(mapKeys(data_tag_hit_details), splitByChar(',', #{dataTagName}::TEXT))
+    </where>
+  </select>
+
+  <select id="getDataTagNoRepeatDataVolumeDateRange"
+          resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagNoRepeatDataVolumeBO">
+    SELECT
+    min(event_time) as startTime,
+    max(event_time) as endTime
+    FROM log_audit
+    <where>
+      notEmpty(data_tag_hit_details)
+      AND hasAny(mapKeys(data_tag_hit_details), splitByChar(',', #{dataTagName}::TEXT))
+    </where>
+  </select>
+
+</mapper>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.policy.ssl.mapper.PolicySslCertMapper">
+  <select id="findPolicySslCertPage" resultType="com.dbappsecurity.aas.module.policy.ssl.entity.PolicySslCertVO">
+    SELECT
+      policy_ssl_cert_id AS policySslCertId,
+      policy_ssl_cert_key AS policySslCertKey,
+      policy_ssl_cert_file_path AS policySslCertFileName,
+      policy_ssl_cert_status AS policySslCertStatus,
+      create_time AS policySslCertCreateTime
+    FROM t_policy_ssl_cert
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policySslCertId,',',0, true, true)"
+        open="AND policy_ssl_cert_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policySslCertStatus,',',0, true, true)"
+        open="AND policy_ssl_cert_status IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policySslCertFileName)">
+        AND split_part(policy_ssl_cert_file_path,'/',array_length(regexp_split_to_array(policy_ssl_cert_file_path,'/')::text[],1)) LIKE CONCAT('%',#{query.policySslCertFileName}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policySslCertKey)">
+        AND policy_ssl_cert_key LIKE CONCAT('%',#{query.policySslCertKey}::TEXT,'%')
+      </if>
+    </where>
+  </select>
+</mapper>

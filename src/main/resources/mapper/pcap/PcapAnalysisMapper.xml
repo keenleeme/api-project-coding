@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.pcap.mapper.PcapAnalysisMapper">
+  <select id="findPcapAnalysisPage" resultType="com.dbappsecurity.aas.module.pcap.entity.PcapAnalysisVO">
+    SELECT
+    pcap_analysis_id,
+    pcap_analysis_file_name,
+    pcap_analysis_file_size_byte,
+    pcap_analysis_command_config,
+    pcap_analysis_playback_network_port,
+    pcap_analysis_upload_time,
+    pcap_analysis_status,
+    pcap_analysis_last_analysis_time,
+    pcap_analysis_exec_detail
+    FROM t_pcap_analysis
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.pcapAnalysisFileName)">
+        AND pcap_analysis_file_name LIKE CONCAT('%',#{query.pcapAnalysisFileName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.pcapAnalysisStatus,',',0, true, true)"
+        open="AND pcap_analysis_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    order by update_time desc
+  </select>
+</mapper>

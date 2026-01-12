@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.notification.mapper.NotificationLogMapper">
+
+  <select id="getQueuingLogPerChannel"
+    resultType="com.dbappsecurity.aas.module.notification.entity.NotificationLog">
+    SELECT DISTINCT
+    ON
+    ( notification_channel ) t_notification_log.*
+    FROM
+    t_notification_log
+    WHERE
+    <!-- 只取排队中的日志 -->
+    notification_send_status = 'queuing'
+    ORDER BY
+    <!-- DISTINCT ON必须和ORDER BY中的第一个排序条件匹配 -->
+    notification_channel ASC,
+    <!-- 优先级越大越优先 -->
+    notification_priority DESC,
+    <!-- 创建时间越早越优先 -->
+    notification_create_time ASC,
+    <!-- 创建时间相同，ID越小则意味着越早插入，越优先 -->
+    notification_log_id ASC
+  </select>
+
+
+  <delete id="removeExpiredLog">
+    DELETE
+    FROM t_notification_log
+    WHERE notification_send_status IN
+    <foreach collection="statusList" open="(" separator="," close=")" item="status">
+      #{status}
+    </foreach>
+    AND notification_log_id NOT IN
+    (
+    SELECT notification_log_id
+    FROM t_notification_log
+    WHERE notification_send_status IN
+    <foreach collection="statusList" open="(" separator="," close=")" item="status">
+      #{status}
+    </foreach>
+    ORDER BY notification_create_time desc LIMIT #{keepCount}
+    )
+  </delete>
+
+</mapper>

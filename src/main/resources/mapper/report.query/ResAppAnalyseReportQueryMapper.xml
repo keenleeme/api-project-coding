@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResAppAnalyseReportQueryMapper">
+
+  <select id="resAppVisitNumTrend"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    toUnixTimestamp(t2.trend_time) AS trend_time,
+    t2.trend_value
+    FROM (
+    SELECT
+    toStartOfInterval(t1.trend_time_fmt,${intervalXUnit}) AS trend_time,
+    sum(trend_value) AS trend_value
+    FROM report_visit_num_trend t1 FINAL
+    <where>
+      <if test="startTime">
+        AND t1.trend_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+      </if>
+      <if test="endTime">
+        AND t1.trend_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdList)">
+        <foreach collection="authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(appId)">
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(appId,',',0, true, true)"
+          open="AND t1.app_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    GROUP BY trend_time
+    ORDER BY trend_time WITH FILL STEP (${intervalXUnit})
+    )t2
+  </select>
+  <select id="resAppNum" resultType="java.lang.Long">
+    SELECT COUNT(*)
+    FROM t_res_app t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdList)">
+        <foreach collection="authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+</mapper>

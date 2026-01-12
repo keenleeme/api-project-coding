@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Log4j2日志配置开始，Log4j2本身的日志级别为warn -->
+<Configuration xmlns:xi="http://www.w3.org/2001/XInclude" status="warn">
+
+  <!-- 引入文件：基本常量配置 -->
+  <xi:include href="log4j2/log4j2-properties.xml"/>
+
+  <!-- 引入文件：日志Appender配置 -->
+  <xi:include href="log4j2/log4j2-appender.xml"/>
+
+
+  <!--
+ ######################################################################################################################
+ ###############################################生产环境日志，级别为 info ###############################################
+ ######################################################################################################################
+ -->
+
+
+  <!-- 日志级别和使用配置 -->
+  <Loggers>
+    <!-- 根日志级别配置 -->
+    <Root level="INFO">
+      <!-- 日志打印使用名称为main-log的appender -->
+      <AppenderRef ref="main-log"/>
+      <!-- 日志也进入warn-log的Appender中，Appender里会根据日志级别进行过滤，只保留warn及以上级别的日志 -->
+      <AppenderRef ref="warn-log"/>
+    </Root>
+
+    <!-- SQL Server驱动：error级别 -->
+    <Logger name="com.microsoft" level="ERROR"/>
+
+    <!-- kafka：warn级别 -->
+    <Logger name="org.apache.kafka" level="WARN"/>
+    <Logger name="org.springframework.kafka" level="WARN"/>
+
+    <!-- 定时任务Quartz：warn级别 -->
+    <Logger name="org.quartz.core" level="WARN"/>
+    <!-- 自定义报表Mapper，debug级别，用于输出SQL -->
+    <Logger name="com.dbappsecurity.audit.module.statistic.query.mapper.SDataMapper" level="DEBUG">
+      <!-- 日志输出时指定Appender为main-log，避免被ROOT的level过滤 -->
+      <AppenderRef ref="main-log"/>
+    </Logger>
+    <!-- poi解析Word文档时的偏移量超区块大小的警告屏蔽 -->
+    <Logger name="org.apache.poi.hdgf.chunks.Chunk" level="ERROR" />
+  </Loggers>
+</Configuration>

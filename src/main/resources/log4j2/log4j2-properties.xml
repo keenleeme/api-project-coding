@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 公共常量定义开始 -->
+<Properties>
+  <!-- 日志存放基础目录 -->
+  <Property name="logHome">/data/logs/aas-service</Property>
+
+  <!-- 告警日志存放基础目录 -->
+  <Property name="warnLogHome">${logHome}/warn</Property>
+
+  <!-- 应用名称，用于日志文件的命名 -->
+  <Property name="applicationName">aas-service</Property>
+
+  <!-- 告警日志文件的命名 -->
+  <Property name="warnLogName">warn</Property>
+
+  <!-- 日志格式 -->
+  <Property name="patternLayout">
+    %d{yyyy-MM-dd HH:mm:ss.SSS} [%level{length=5}] [%pid] [%thread]%mdc{requestId} %logger (%method:%line) : %msg%n%throwable
+  </Property>
+
+  <!-- 截取前1000字节的日志格式 -->
+  <Property name="substrPatternLayout">
+    %d{yyyy-MM-dd HH:mm:ss.SSS} [%level{length=5}] [%pid] [%thread]%mdc{requestId} %logger (%method:%line) : %.-1000msg%n%throwable
+  </Property>
+</Properties>
+<!-- 公共常量定义结束 -->

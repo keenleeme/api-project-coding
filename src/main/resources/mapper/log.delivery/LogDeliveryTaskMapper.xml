@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.log.delivery.task.mapper.LogDeliveryTaskMapper">
+  <select id="findLogDeliveryTaskPage"
+    resultType="com.dbappsecurity.aas.module.log.delivery.task.entity.LogDeliveryTaskVO">
+    SELECT
+    t1.log_delivery_task_id,
+    t1.log_delivery_task_name,
+    t1.log_delivery_inf_id,
+    t1.log_delivery_log_type,
+    t1.log_delivery_match_config,
+    t2.log_delivery_inf_name,
+    t1.create_time AS logDeliveryTaskCreateTime
+    FROM t_log_delivery_task t1
+    LEFT JOIN t_log_delivery_inf t2 ON t2.log_delivery_inf_id = t1.log_delivery_inf_id
+    <where>
+      1=1
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.logDeliveryLogType,',',0, true, true)"
+        open="AND(" separator="OR" close=")" item="i">
+        t1.log_delivery_log_type LIKE CONCAT('%',#{i}::TEXT,'%')
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.logDeliveryInfName)">
+        AND t2.log_delivery_inf_name LIKE CONCAT('%',#{query.logDeliveryInfName}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.logDeliveryTaskName)">
+        AND t1.log_delivery_task_name LIKE CONCAT('%',#{query.logDeliveryTaskName}::TEXT,'%')
+      </if>
+      <if test="query.startTime and query.endTime">
+        AND t1.create_time BETWEEN #{query.startTime} AND #{query.endTime}
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.logDeliveryInfId,',',0, true, true)"
+        open="AND t1.log_delivery_inf_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.logDeliveryInfType,',',0, true, true)"
+        open="AND t2.log_delivery_inf_type IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </where>
+    ORDER BY t1.create_time DESC
+  </select>
+</mapper>

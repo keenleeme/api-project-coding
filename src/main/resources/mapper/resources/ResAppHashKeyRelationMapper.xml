@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppHashKeyRelationMapper">
+
+  <resultMap id="appHashKeyRelationMap" type="com.dbappsecurity.aas.module.resources.entity.ResAppHashKeyRelationVO">
+    <result property="hashKey" column="hash_key" />
+    <result property="appId" column="app_id" />
+    <result property="hasChild" column="hasChild" />
+  </resultMap>
+
+  <select id="findResAppHashKeyRelationList" resultMap="appHashKeyRelationMap">
+    SELECT
+      t1.app_id,
+      t1.hash_key,
+      CASE WHEN t3.split_src_app_id IS NOT NULL THEN true ELSE false END hasChild
+    from t_res_app_hash_key_relation t1
+    join t_res_app t2 on t1.app_id = t2.app_id
+    left JOIN (SELECT split_src_app_id from t_res_app where split_src_app_id IS NOT NULL) t3 on t3.split_src_app_id = t1.app_id
+    where t1.hash_key > #{minHashKey} AND t2.split_src_app_id IS NULL
+    GROUP BY t1.app_id, t1.hash_key, hasChild
+    ORDER BY t1.hash_key
+    LIMIT #{pageSize}
+  </select>
+
+  <select id="findResAppHashKeyRelationWithSrcAppList" resultMap="appHashKeyRelationMap">
+    SELECT
+      t1.app_id,
+      t1.hash_key,
+      CASE WHEN t3.split_src_app_id IS NOT NULL THEN true ELSE false END hasChild
+    FROM t_res_app_hash_key_relation t1
+    JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN (
+      SELECT split_src_app_id
+      FROM t_res_app
+      WHERE split_src_app_id IS NOT NULL
+      ) t3 ON t3.split_src_app_id = t1.app_id
+    WHERE
+      t1.hash_key > #{minHashKey}
+      AND t2.split_src_app_id IS NOT NULL
+    GROUP BY t1.app_id, t1.hash_key, hasChild, t2.split_src_app_id
+    HAVING (SELECT count(1) = 0 from t_res_app_hash_key_relation where app_id = t2.split_src_app_id)
+    ORDER BY t1.hash_key
+    LIMIT #{pageSize}
+  </select>
+
+  <select id="findResAppHashKeyRelationCount" resultType="long">
+    SELECT
+      count(1)
+    from t_res_app_hash_key_relation t1
+    join t_res_app t2 on t1.app_id = t2.app_id
+  </select>
+
+  <select id="findResAppChildAppList" resultType="com.dbappsecurity.aas.module.resources.entity.ResAppHashKeyRelationChildVO">
+    SELECT
+      t2.url_prefix,
+      t2.app_id
+    from t_res_app_hash_key_relation t1
+    join t_res_app t2 on t1.app_id = t2.app_id
+    where t1.hash_key = #{hashKey}
+    and (t2.url_prefix is not null and t2.url_prefix != '')
+  </select>
+
+  <delete id="truncateResAppHashKeyRelation">
+    TRUNCATE TABLE t_res_app_hash_key_relation
+  </delete>
+
+  <insert id="batchInsertOnConflictDoNothing">
+    INSERT INTO t_res_app_hash_key_relation (app_id, hash_key, raw_key, create_time, update_time, deleted)
+    VALUES
+    <foreach collection='relationList' item='item' separator=','>
+      (#{item.appId}, #{item.hashKey}, #{item.rawKey}, NOW(), NULL, 0)
+    </foreach>
+    ON CONFLICT (app_id, hash_key) DO NOTHING
+  </insert>
+
+</mapper>

@@ -1,0 +1,32 @@
+CREATE TABLE IF NOT EXISTS report_risk_fragility_distribution
+(
+    risk_fragility_id                 UInt64,
+    policy_fragility_id               Int64,
+    policy_fragility_name             String,
+    policy_fragility_level            Int16,
+    discover_time                     UInt64,
+    discover_time_fmt                 DateTime64(6) MATERIALIZED toDateTime64(toString(`discover_time`),0),
+    last_active_time                  UInt64,
+    last_active_time_fmt              DateTime64(6) MATERIALIZED toDateTime64(toString(`last_active_time`),0),
+    api_id                            UInt64,
+    app_status                        String,
+    api_path                          String,
+    app_id                            Int64,
+    app_name_view                     String,
+    risk_fragility_curr_handle_status String,
+    risk_fragility_rsp_success        Int16,
+    ai_interpretation_is_malicious    Int16,
+    ai_interpretation_is_success      Int16,
+    api_src_domain_arr Array (String),
+    api_dest_domain_arr Array (String),
+    req_data_tag_name_arr Array (String),
+    rsp_data_tag_name_arr Array (String),
+    api_data_tag_num                  Int16,
+    api_visit_num                     Int16,
+    api_no_repeat_data_volume         Int64,
+    api_src_domain_num                Int16,
+    INDEX                             idx_risk_fragility_id risk_fragility_id TYPE minmax GRANULARITY 8,
+    INDEX                             idx_app_id app_id TYPE minmax GRANULARITY 8,
+    INDEX                             idx_api_id api_id TYPE minmax GRANULARITY 8
+) ENGINE ReplacingMergeTree
+ORDER BY (risk_fragility_id, policy_fragility_id, app_id, api_id);

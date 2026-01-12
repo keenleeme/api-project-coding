@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.fragility.mapper.PolicyIdsRuleMapper">
+  <insert id="saveBatch" parameterType="java.util.List">
+    <!-- 批量插入的SQL语句 -->
+    INSERT INTO t_policy_ids_rule (ids_rule_id, ids_rule_name,ids_rule_status,ids_tag_id) VALUES
+    <foreach collection="list" item="rule" separator=",">
+      (#{rule.idsRuleId}, #{rule.idsRuleName}, #{rule.idsRuleStatus}, #{rule.idsTagId})
+    </foreach>
+  </insert>
+
+  <select id="findRiskFragilityIdList" resultType="string">
+    SELECT
+      DISTINCT t1.risk_fragility_id
+    from log_alarm t2
+    join pg.t_risk_fragility t1 on t1.alarm_id::TEXT = t2.alarm_id::TEXT
+    where
+      t1.policy_fragility_id = #{policyFragilityId}
+      and t1.risk_fragility_curr_handle_status != 'excluded'
+      and t2.match_text like concat('%', #{idsRuleId}, '%')
+  </select>
+</mapper>

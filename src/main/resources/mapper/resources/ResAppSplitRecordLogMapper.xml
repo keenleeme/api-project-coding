@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppSplitRecordLogMapper">
+
+    <select id="findResAppSplitRecordLog"
+            resultType="com.dbappsecurity.aas.module.resources.entity.ResAppSplitRecordLogVO">
+        SELECT
+        res_app_split_record_log_id,
+        app_name,
+        app_ip_port,
+        app_domain,
+        app_status,
+        app_split_rule_condition,
+        app_split_time
+        FROM t_res_app_split_record_log
+        <where>
+            <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+                AND app_name LIKE CONCAT('%', #{query.appName}::TEXT, '%')
+            </if>
+            <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appSplitRuleCondition)">
+                AND app_split_rule_condition LIKE CONCAT('%', #{query.appSplitRuleCondition}::TEXT, '%')
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+</mapper>

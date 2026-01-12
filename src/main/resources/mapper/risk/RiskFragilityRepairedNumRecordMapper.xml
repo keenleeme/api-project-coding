@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.fragility.mapper.RiskFragilityRepairedNumRecordMapper">
+
+  <select id="findRepairedRecordByStatisticsDate" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityRepairedNumRecord">
+    SELECT
+      statistics_date,
+      repaired_num,
+      increasing_num,
+      app_id
+    from t_risk_fragility_repaired_num_record
+    where date(statistics_date) = date(#{statisticsDate}::timestamp)
+    ORDER BY id DESC
+  </select>
+
+  <select id="listRiskFragilityRepairedNumRecordStreamingByAppIds" fetchSize="1000" resultSetType="FORWARD_ONLY"
+  resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityRepairedNumRecord">
+    SELECT
+      TO_CHAR(statistics_date,'YYYY-MM-DD HH24:MI:SS')::timestamp AS statistics_date,
+      MAX(repaired_num) AS repaired_num,
+      MAX(increasing_num) AS increasing_num,
+      app_id
+    from t_risk_fragility_repaired_num_record
+    <where>
+      <foreach collection="appIds" open="AND app_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY statistics_date,app_id
+  </select>
+
+
+</mapper>

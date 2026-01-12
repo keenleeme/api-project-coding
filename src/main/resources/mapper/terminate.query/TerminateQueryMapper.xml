@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.terminate.query.mapper.TerminateQueryMapper">
+
+  <update id="killCkQuery">
+    kill query where Settings ['aas_request_id'] in (CONCAT('\'', #{requestId}::TEXT, '\''))
+  </update>
+
+  <select id="findPgPidQuery" resultType="map">
+    select pid, datname AS db, state, query
+    from pg_stat_activity
+    where state <![CDATA[<>]]> 'idle'
+    and query like concat('%aas-service:requestId:', #{requestId}::TEXT, '%')
+    and query not like '%pg_stat_activity%'
+  </select>
+
+  <select id="cancelPgQuery" resultType="boolean">
+    SELECT pg_cancel_backend(#{pid})
+  </select>
+
+</mapper>

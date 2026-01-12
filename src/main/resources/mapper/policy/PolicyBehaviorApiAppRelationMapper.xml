@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.policy.behavior.mapper.PolicyBehaviorApiAppRelationMapper">
+  <select id="getPolicyEnableAppIdList" resultType="java.lang.String">
+    SELECT DISTINCT t1.app_id
+    FROM t_policy_behavior_api_app_relation t1
+           JOIN t_policy_behavior t2 ON t2.policy_behavior_id = t1.policy_behavior_id
+    WHERE t2.policy_behavior_status = 'enable'
+  </select>
+</mapper>

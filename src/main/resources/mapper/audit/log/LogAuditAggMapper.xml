@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.audit.log.mapper.LogAuditAggMapper">
+
+  <insert id="saveAuditAggLogs">
+    INSERT INTO log_audit_agg
+      ( audit_id, event_time, api_id, app_id, proto_app, sip, src_trans_ip, dip,
+                                 sport, dport, http_method, req_domain, req_url, api_path, login_user, api_type, rsp_code, dip_port )
+      SETTINGS async_insert=1, wait_for_async_insert=0, async_insert_busy_timeout_ms=10000
+      VALUES
+        ( #{auditAggLog.auditId}, #{auditAggLog.eventTime},  #{auditAggLog.apiId}, #{auditAggLog.appId}, #{auditAggLog.protoApp}, #{auditAggLog.sip}, #{auditAggLog.srcTransIp}, #{auditAggLog.dip},
+        #{auditAggLog.sport}, #{auditAggLog.dport}, #{auditAggLog.httpMethod}, #{auditAggLog.reqDomain}, #{auditAggLog.reqUrl}, #{auditAggLog.apiPath}, #{auditAggLog.loginUser}, #{auditAggLog.apiType}, #{auditAggLog.rspCode}, #{auditAggLog.dipPort} )
+  </insert>
+
+  <delete id="deleteBatchAuditAggLogs">
+    alter table log_audit_agg delete where api_id IN
+    <foreach collection="apiIdList" item="i" open="(" separator="," close=")">
+      #{i}
+    </foreach>
+  </delete>
+
+  <update id="updateBatchAuditAggLogsByApi">
+    alter table log_audit_agg
+    update api_id = #{targetApiId}, api_path = #{apiPath} where api_id IN
+    <foreach collection="apiIdList" item="i" open="(" separator="," close=")">
+      #{i}
+    </foreach>
+  </update>
+
+  <update id="updateBatchAuditAggLogsByApp">
+    alter table log_audit_agg update app_id = #{targetAppId} where app_id IN
+    <foreach collection="appIdList" item="i" open="(" separator="," close=")">
+      #{i}
+    </foreach>
+  </update>
+
+  <insert id="saveAuditAggLogByConditions">
+    insert into
+      log_audit_agg (`audit_id`,
+      `event_time`,
+      `api_id`,
+      `app_id`,
+      `proto_app`,
+      `sip`,
+      `sport`,
+      `src_trans_ip`,
+      `dip`,
+      `dport`,
+      `http_method`,
+      `req_domain`,
+      `req_url`,
+      `api_path`,
+      `login_user`,
+      `api_type`,
+      `rsp_code`,
+      `dip_port`)
+    select
+      `audit_id`,
+      `event_time`,
+      #{apiId} AS `api_id`,
+      #{appId} AS `app_id`,
+      `proto_app`,
+      `sip`,
+      `sport`,
+      `src_trans_ip`,
+      `dip`,
+      `dport`,
+      `http_method`,
+      `req_domain`,
+      CASE WHEN position(req_url, '?') = 0 THEN req_url ELSE substr(req_url, 1, position(req_url, '?') - 1) END AS `req_url`,
+      #{apiPath} AS `api_path`,
+      `login_user`,
+      `api_type`,
+      `rsp_code`,
+      `dip_port`
+    from
+      log_audit t1
+    <where>
+      <if test="query.startTime">
+        <!-- 分区键 -->
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+      </if>
+      <if test="query.endTime">
+        <!-- 分区键 -->
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+        <if test="query.apiPathQueryConditionList[0].isApiAudit == -1">
+          AND t1.is_api_audit = -1
+        </if>
+        AND t1.is_api_audit = #{query.apiPathQueryConditionList[0].isApiAudit}
+        AND
+        <foreach collection="query.apiPathQueryConditionList" open="(" item="i" separator="OR" close=")">
+          (
+            <foreach collection="i.resIds" item="apiId" open="t1.api_id IN(" separator="," close=")">
+              #{apiId}
+            </foreach>
+            OR
+            (
+              t1.api_id = 0
+              AND
+              (
+                t1.http_method = #{i.httpMethod}
+                AND (
+                  <foreach collection="i.appIdQueryCondition.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+                    #{iii}
+                  </foreach>
+                  OR ((t1.app_id = 0 OR t1.app_id IS NULL)
+                    <foreach collection="i.appIdQueryCondition.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator=","
+                      close=")">
+                      #{ii.ipPortSearch}
+                    </foreach>
+                  )
+                )
+                <choose>
+                  <when
+                    test="i.apiPathSegments != null and i.apiPathSegments == '{}' and i.apiPthLength != null and i.apiPthLength == 0">
+                    AND t1.api_path_segments = #{i.apiPathSegments}
+                  </when>
+                  <otherwise>
+                    <foreach collection="@cn.hutool.json.JSONUtil@toBean(i.apiPathSegments,@java.util.Map@class).entrySet()"
+                      index="key" item="value"
+                      open="AND (" separator="AND" close=")">
+                      t1.api_path_segments[#{key}] = #{value}
+                    </foreach>
+                    <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(i.apiPthLength)">
+                      AND #{i.apiPthLength} = length(mapKeys(t1.api_path_segments))
+                    </if>
+                  </otherwise>
+                </choose>
+              )
+            )
+          )
+        </foreach>
+      </if>
+    </where>
+  </insert>
+
+</mapper>

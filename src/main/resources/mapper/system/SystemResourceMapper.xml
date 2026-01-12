@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.system.monitor.mapper.SystemResourceMapper">
+
+
+  <select id="findItem"
+          resultType="com.dbappsecurity.aas.module.system.monitor.entity.SystemResourceItemValueDto">
+    SELECT
+     toUnixTimestamp(toStartOfInterval(toDateTime(event_time),INTERVAL #{interval} second)) AS systemResourceHistoryClock,
+     CAST(ROUND(MAX(${item}), 2) AS String) systemResourceHistoryValueMax,
+     CAST(ROUND(AVG(${item}), 2) AS String) systemResourceHistoryValueAvg
+    from system_resource
+    where event_time BETWEEN #{startTime} AND #{endTime}
+    GROUP by systemResourceHistoryClock
+    order by systemResourceHistoryClock
+  </select>
+
+  <select id="findNetNameList" resultType="java.lang.String">
+    select
+      arrayJoin(groupUniqArrayArray(net_intf_names))
+    from system_resource
+    where event_time BETWEEN #{startTime} AND #{endTime}
+  </select>
+
+  <select id="generateSystemAlarm" fetchSize="5000" resultSetType="FORWARD_ONLY"
+          resultType="com.dbappsecurity.aas.module.system.alarm.entity.SystemAlarmDto">
+    WITH system_resource_first_filter AS (
+    SELECT
+    toStartOfInterval(fromUnixTimestamp64Milli(t2.event_time*1000),INTERVAL #{intervalPeriod} SECOND ) AS time,
+    argMinIf(t2.event_time,t2.event_time,cpu_usage_rate > #{cpuUsageThreshold}) AS cpu_first_over_threshold_time,
+    argMinIf(t2.cpu_usage_rate,t2.event_time,cpu_usage_rate > #{cpuUsageThreshold}) AS cpu_first_over_threshold_usage,
+    argMinIf(t2.event_time,t2.event_time, memory_usage_rate > #{memoryUsageThreshold}) AS memory_first_over_threshold_time,
+    argMinIf(t2.memory_usage_rate,t2.event_time,memory_usage_rate > #{diskUsageThreshold}) AS memory_first_over_threshold_usage,
+    argMinIf(t2.event_time,t2.event_time,disk_usage_rate > #{diskUsageThreshold}) AS disk_first_over_threshold_time,
+    argMinIf(t2.disk_usage_rate,t2.event_time,disk_usage_rate > #{diskUsageThreshold}) AS disk_first_over_threshold_usage
+    FROM system_resource t2
+    <where>
+      AND (t2.cpu_usage_rate > #{cpuUsageThreshold} OR t2.memory_usage_rate > #{memoryUsageThreshold} OR t2.disk_usage_rate > #{diskUsageThreshold})
+      <if test="startTime">
+        AND t2.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t2.event_time &lt; #{endTime}
+      </if>
+    </where>
+    GROUP BY time
+    ORDER BY time WITH FILL STEP (INTERVAL #{intervalPeriod} SECOND)
+    ),
+    system_resource_cpu_filter AS (
+    SELECT *
+    FROM system_resource_first_filter
+    WHERE cpu_first_over_threshold_time != 0
+    ),
+    system_resource_memory_filter AS (
+    SELECT *
+    FROM system_resource_first_filter
+    WHERE memory_first_over_threshold_time != 0
+    ),
+    system_resource_disk_filter AS (
+    SELECT *
+    FROM system_resource_first_filter
+    WHERE disk_first_over_threshold_time != 0
+    )
+    <if test="cpuSystemAlarmEnable">
+      SELECT
+      '127.0.0.1' AS system_alarm_from_host,
+      #{cpuSystemAlarmLevel} AS system_alarm_level,
+      3 AS system_alarm_type,
+      'CPU' AS system_alarm_component,
+      CONCAT('系统检测到CPU占用超过',#{cpuUsageThreshold}::text,'%') AS system_alarm_desc,
+      FROM_UNIXTIME(cpu_first_over_threshold_time) AS system_alarm_time
+      FROM system_resource_cpu_filter
+    </if>
+    <if test="cpuSystemAlarmEnable and memorySystemAlarmEnable">
+      UNION ALL
+    </if>
+    <if test="memorySystemAlarmEnable">
+      SELECT
+      '127.0.0.1' AS system_alarm_from_host,
+      #{memorySystemAlarmLevel} AS system_alarm_level,
+      4 AS system_alarm_type,
+      '内存' AS system_alarm_component,
+      CONCAT('系统检测到内存占用超过',#{memoryUsageThreshold}::text,'%') AS system_alarm_desc,
+      FROM_UNIXTIME(memory_first_over_threshold_time) AS system_alarm_time
+      FROM system_resource_memory_filter
+    </if>
+    <if test="(cpuSystemAlarmEnable or memorySystemAlarmEnable) and diskSystemAlarmEnable">
+      UNION ALL
+    </if>
+    <if test="diskSystemAlarmEnable">
+      SELECT
+      '127.0.0.1' AS system_alarm_from_host,
+      #{diskSystemAlarmLevel} AS system_alarm_level,
+      5 AS system_alarm_type,
+      '磁盘' AS system_alarm_component,
+      CONCAT('系统检测到磁盘占用超过',#{diskUsageThreshold}::text,'%') AS system_alarm_desc,
+      FROM_UNIXTIME(disk_first_over_threshold_time) AS system_alarm_time
+      FROM system_resource_disk_filter
+    </if>
+  </select>
+
+
+</mapper>

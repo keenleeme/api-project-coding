@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResFileReportQueryMapper">
+
+  <select id="findResFileNum" resultType="long">
+    SELECT
+      COUNT(DISTINCT t1.file_res_id) resFileNum
+    FROM t_res_file t1
+    LEFT JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findResFileTypeDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      t1.file_type "name",
+      count(DISTINCT t1.file_res_id) "value",
+      CAST(count(DISTINCT t1.file_res_id) * 100.0 / (
+        SELECT count(DISTINCT t1.file_res_id)
+        FROM t_res_file t1
+        LEFT JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+        <where>
+          <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </where>
+      ) AS DECIMAL(6, 2)) rate
+    FROM t_res_file t1
+    LEFT JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.file_type
+    ORDER BY name DESC
+  </select>
+
+  <select id="findResFileAppTransferDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.ResFileTransferAppVO">
+    SELECT
+      app_name_view AS appName,
+      COUNT(DISTINCT concat(lf.file_name, '_', lf.file_md5)) fileNum
+    FROM log_file lf
+    JOIN pg.t_res_app_ip_port_relation traipr ON lf.dip = traipr.app_ip AND lf.dport = traipr.app_port
+    JOIN pg.t_res_app tra ON tra.app_id = traipr.app_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+        <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          (
+          <foreach collection="i.appIds" item="iii" open="lf.app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+          OR((lf.app_id = 0 OR lf.app_id IS NULL)
+          <foreach collection="i.appIpPorts" open="AND lf.dip_port IN (" item="ii" separator="," close=")">
+            #{ii.ipPortSearch}
+          </foreach>
+          )
+          )
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.authAppIdQueryConditionList)">
+        <foreach collection="query.authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          (
+          <foreach collection="i.appIds" item="iii" open="lf.app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+          OR((lf.app_id = 0 OR lf.app_id IS NULL)
+          <foreach collection="i.appIpPorts" open="AND lf.dip_port IN (" item="ii" separator="," close=")">
+            #{ii.ipPortSearch}
+          </foreach>
+          )
+          )
+        </foreach>
+      </if>
+    </where>
+    GROUP BY app_name_view
+    ORDER BY fileNum DESC LIMIT 10
+  </select>
+
+  <select id="findSingleResFileAppTransferDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.ResFileTransferAppVO">
+    SELECT
+    tra.app_status appStatus,
+    app_name_view AS appName,
+    lf.file_name AS fileName,
+    COUNT(DISTINCT concat(lf.file_name, '_', lf.file_md5)) fileNum
+    FROM log_file lf
+    JOIN pg.t_res_app_ip_port_relation traipr ON lf.dip = traipr.app_ip AND lf.dport = traipr.app_port
+    JOIN pg.t_res_app tra ON tra.app_id = traipr.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(file.fileName)">
+        AND lf.file_name = #{file.fileName}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(file.fileChecksum)">
+        AND lf.file_md5 = #{file.fileChecksum}
+      </if>
+    </where>
+    GROUP BY lf.file_name, app_name_view, app_status
+    ORDER BY fileNum DESC
+    LIMIT 10
+  </select>
+
+  <select id="findResFileTransferTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    trendTimeDateTime64,
+    toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (
+    SELECT
+    toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTimeDateTime64,
+    count() AS trendValue
+    FROM log_file t1
+    <where>
+      file_op_type LIKE CONCAT('%', #{apiType}::TEXT, '%')
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(file.fileName)">
+        AND file_name = #{file.fileName}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(file.fileChecksum)">
+        AND file_md5 = #{file.fileChecksum}
+      </if>
+      <if test="startTime">
+        AND t1.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t1.event_time &lt;= #{endTime}
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(appIdQueryConditionList)">
+        <foreach collection="appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          (
+          <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+          OR((t1.app_id = 0 OR t1.app_id IS NULL)
+          <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+            #{ii.ipPortSearch}
+          </foreach>
+          )
+          )
+        </foreach>
+      </if>
+    </where>
+    GROUP BY trendTimeDateTime64
+    )t2 ORDER BY trendTimeDateTime64 WITH FILL STEP (${intervalXUnit})
+  </select>
+
+  <select id="findResFile" resultType="com.dbappsecurity.aas.module.resources.entity.ResFileVO">
+    SELECT
+      file_res_id,
+      file_name,
+      file_checksum
+    FROM t_res_file
+    WHERE file_res_id = #{fileId}
+  </select>
+
+  <select id="findResFileExposedDataTagDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.DataTagNameVO">
+    SELECT
+    t1.*
+    FROM (
+      SELECT
+      regexp_split_to_table(t1.data_tag_name, ',') dataTagName,
+      COUNT(*) dataTagNameNum
+      FROM t_res_file t1
+      LEFT JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+      <where>
+        AND t1.data_tag_name IS NOT NULL AND t1.data_tag_name != ''
+        <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(dataTagName)">
+          AND string_to_array(t1.data_tag_name, ',') &amp;&amp; string_to_array(#{dataTagName}::TEXT, ',')
+        </if>
+        <foreach collection="authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </where>
+      GROUP BY dataTagName
+      ORDER BY dataTagNameNum DESC
+    ) t1
+    WHERE t1.dataTagName != ''
+  </select>
+
+  <select id="findSingleResFileDataTagDistribution" resultType="string">
+    SELECT
+    toJSONString(t1.data_tag_hit_details) AS dataTagHitDetails
+    FROM log_file t1
+    WHERE notEmpty(t1.data_tag_hit_details)
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(file.fileName)">
+      AND file_name = #{file.fileName}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(file.fileChecksum)">
+      AND file_md5 = #{file.fileChecksum}
+    </if>
+  </select>
+
+</mapper>

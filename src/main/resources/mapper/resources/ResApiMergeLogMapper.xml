@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResApiMergeLogMapper">
+  <select id="findMergedApiIdList" resultType="java.lang.String">
+    WITH RECURSIVE api_merge_parent AS (
+      SELECT
+      src_api_id,
+      target_api_id
+      FROM t_res_api_merge_log
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(apiIds)">
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(apiIds,',',0, true, true)"
+          open="AND target_api_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+
+      UNION ALL
+
+      SELECT
+      t1.src_api_id,
+      t1.target_api_id
+      FROM t_res_api_merge_log t1
+      JOIN api_merge_parent t2 ON t2.src_api_id = t1.target_api_id
+      )
+    SELECT src_api_id FROM api_merge_parent
+  </select>
+
+  <resultMap id="apiMergeEvent" type="com.dbappsecurity.aas.event.ResApiMergeEvent">
+    <result column="mergeToApiId" property="mergeToApiId" jdbcType="VARCHAR"/>
+    <result column="mergedApiIdList" property="mergedApiIdList" typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"></result>
+  </resultMap>
+
+  <select id="findMergeEventList" resultMap="apiMergeEvent">
+    SELECT
+    target_api_id AS mergeToApiId,
+    to_json(array_agg(src_api_id::text)) AS mergedApiIdList,
+    MAX(create_time) AS maxCreateTime
+    FROM t_res_api_merge_log
+    <where>
+        AND create_time >= now() - INTERVAL '${hours} HOUR'
+    </where>
+    GROUP BY mergeToApiId
+    ORDER BY maxCreateTime
+  </select>
+</mapper>

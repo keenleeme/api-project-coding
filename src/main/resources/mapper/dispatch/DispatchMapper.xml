@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.dispatch.mapper.DispatchMapper">
+
+  <select id="findIpDicts" resultType="com.dbappsecurity.aas.module.dispatch.entity.IpDictsVO">
+    SELECT
+    t1.ip_dict_id::TEXT AS ip_dict_id,
+    COALESCE(t1.ip_dict_name,'') AS ip_dict_name,
+    COALESCE(t1.ip_dict_expression,'') AS ip_dict_expression,
+    COALESCE(t1.ip_dict_source,'') AS ip_dict_source,
+    COALESCE(t1.ip_dict_region_name,'') AS ip_dict_region_name
+    FROM t_dict_ip t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.ip_dict_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findResApps" resultType="com.dbappsecurity.aas.module.dispatch.entity.ResAppVO">
+    SELECT
+    t1.app_id AS appId,
+    COALESCE(t1.app_name_view,'') AS appName,
+    ARRAY_TO_JSON(t1.app_ip_port) AS appIpPort,
+    t1.app_ip_port AS appIpPort,
+    COALESCE(t1.proto_app,'') AS protoApp,
+    COALESCE(t1.app_main_class,'') AS appMainClass,
+    COALESCE(t1.app_sub_class,'') AS appSubClass,
+    COALESCE(t1.app_status,'') AS appStatus
+    FROM t_res_app t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.app_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findResApis" resultType="com.dbappsecurity.aas.module.dispatch.entity.ResApiVO">
+    SELECT
+    t1.api_id AS apiId,
+    COALESCE(t1.api_name,'') AS apiName,
+    COALESCE(t1.api_method,'') AS apiMethod,
+    COALESCE(t1.api_path,'') AS apiPath,
+    COALESCE(t1.api_content_type,'') AS apiContentType,
+    COALESCE(t1.api_dest_domain,'') AS apiDestDomain,
+    COALESCE(t1.api_src_domain,'') AS apiSrcDomain,
+    COALESCE(t1.api_path_segments,'{}') AS apiPathSegments,
+    COALESCE(t1.api_param_config,'[]') AS apiParamConfig,
+    COALESCE(t1.app_id::TEXT,'') AS appId,
+    COALESCE(t1.api_type,'') AS apiType
+    FROM t_res_api t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.api_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findResUrls" resultType="com.dbappsecurity.aas.module.dispatch.entity.ResUrlVO">
+    SELECT
+    t1.url_id AS urlId,
+    COALESCE(t1.url_name,'') AS urlName,
+    COALESCE(t1.http_method,'') AS httpMethod,
+    COALESCE(t1.url_path,'') AS urlPath,
+    COALESCE(t1.url_content_type,'') AS urlContentType,
+    COALESCE(t1.url_dest_domain,'') AS urlDestDomain,
+    COALESCE(t1.url_src_domain,'') AS urlSrcDomain,
+    COALESCE(t1.api_path_segments,'{}') AS apiPathSegments,
+    COALESCE(t1.api_param_config,'[]') AS apiParamConfig,
+    COALESCE(t1.app_id::TEXT,'') AS appId,
+    COALESCE(t1.url_type,'') AS urlType
+    FROM t_res_url t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.url_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findResAccounts"
+    resultType="com.dbappsecurity.aas.module.dispatch.entity.ResAccountVO">
+    SELECT
+    t1.account_id AS accountId,
+    COALESCE(t1.account_value,'') AS accountValue,
+    COALESCE(t1.account_comment,'') AS accountComment,
+    COALESCE(t1.app_id::TEXT,'') AS appId
+    FROM t_res_account t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.account_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findDataTags" resultType="com.dbappsecurity.aas.module.dispatch.entity.DataTagVO">
+    SELECT
+    t1.data_tag_id AS dataTagId,
+    COALESCE(t1.data_tag_name,'') AS dataTagName,
+    COALESCE(t2.data_tag_category_name,'') AS dataTagCategory,
+    COALESCE(t3.data_tag_grade_level,-1) AS dataTagGrade,
+    COALESCE(t1.data_tag_comment,'') AS dataTagComment,
+    COALESCE(t1.data_tag_status,'') AS dataTagStatus,
+    COALESCE(t1.data_tag_source,'') AS dataTagSource,
+    COALESCE(t1.data_tag_recognition_rule,'[]') AS dataTagRecognitionRule
+    FROM t_data_tag t1
+    LEFT JOIN t_data_tag_category t2 ON t2.data_tag_category_id = t1.data_tag_category_id
+    LEFT JOIN t_data_tag_grade t3 ON t3.data_tag_grade_id = t1.data_tag_grade_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.data_tag_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findPolicyBehaviors"
+    resultType="com.dbappsecurity.aas.module.dispatch.entity.PolicyBehaviorVO">
+    SELECT
+    t1.policy_behavior_id AS policyBehaviorId,
+    COALESCE(t1.policy_behavior_name,'') AS policyBehaviorName,
+    COALESCE(t1.policy_behavior_status,'') AS policyBehaviorStatus,
+    COALESCE(t1.policy_behavior_source,'') AS policyBehaviorSource,
+    COALESCE(t1.policy_behavior_desc,'') AS policyBehaviorDesc,
+    COALESCE(t1.policy_behavior_level,-1) AS policyBehaviorLevel,
+    COALESCE(t1.policy_behavior_body,'{}') AS policyBehaviorBody,
+    COALESCE(t1.policy_behavior_api,'{}') AS policyBehaviorApi,
+    COALESCE(t1.policy_behavior_check_rule,'{}') AS policyBehaviorCheckRule,
+    COALESCE(t1.policy_behavior_ignore_rule,'[]') AS policyBehaviorIgnoreRule,
+    COALESCE(t1.policy_behavior_protocol,'[]') AS policyBehaviorProtocol,
+    COALESCE(t1.policy_behavior_log_type,'[]') AS policyBehaviorLogType
+    FROM t_policy_behavior t1
+    <where>
+      AND t1.policy_behavior_check_rule != '{}'
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.policy_behavior_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="findPolicyFragilities"
+    resultType="com.dbappsecurity.aas.module.dispatch.entity.PolicyFragilityVO">
+    SELECT
+    t1.policy_fragility_id AS policyFragilityId,
+    COALESCE(t1.policy_fragility_name,'') AS policyFragilityName,
+    COALESCE(t1.policy_fragility_handle_proposal,'') AS policyFragilityHandleProposal,
+    COALESCE(t1.policy_fragility_usable_way,'') AS policyFragilityUsableWay,
+    COALESCE(t1.policy_fragility_status,'') AS policyFragilityStatus,
+    COALESCE(t1.policy_fragility_level,-1) AS policyFragilityLevel,
+    COALESCE(t1.policy_fragility_source,'') AS policyFragilitySource,
+    COALESCE(t1.policy_fragility_check_rule,'{}') AS policyFragilityCheckRule,
+    COALESCE(t1.policy_fragility_ignore_rule,'[]') AS policyFragilityIgnoreRule,
+    COALESCE(t1.default_alarm_result,'') AS defaultAlarmResult
+    FROM t_policy_fragility t1
+    <where>
+      AND t1.policy_fragility_check_rule != '{}'
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.policy_fragility_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+  <select id="findPolicyIds"
+          resultType="com.dbappsecurity.aas.module.dispatch.entity.PolicyIdsVO">
+    SELECT
+    t1.policy_fragility_id AS policyIdsId,
+    COALESCE(t1.policy_fragility_name,'') AS policyIdsName,
+    COALESCE(t1.policy_fragility_handle_proposal,'') AS policyIdsHandleProposal,
+    COALESCE(t1.policy_fragility_usable_way,'') AS policyIdsUsableWay,
+    COALESCE(t1.policy_fragility_status,'') AS policyIdsStatus,
+    COALESCE(t1.policy_fragility_level,-1) AS policyIdsLevel,
+    COALESCE(t1.policy_fragility_source,'') AS policyIdsSource,
+    COALESCE(t1.policy_fragility_check_rule,'{}') AS policyIdsCheckRule,
+    COALESCE(t1.policy_fragility_ignore_rule,'[]') AS policyIdsIgnoreRule,
+    t1.ids_tag_id AS idsTagId,
+    COALESCE(t1.ids_rule_count,0) AS idsRuleCount
+    FROM t_policy_fragility t1
+    <where>
+      <!-- 接口調用時加 -->
+      <!-- AND t1.policy_fragility_check_rule != '{}'-->
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.policy_fragility_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+  <select id="findPolicyIpNats"
+          resultType="com.dbappsecurity.aas.module.dispatch.entity.AllIpNatPolicyVO">
+    SELECT
+      t1.policy_ip_nat_id AS ipNatId,
+      lower(t1.policy_ip_nat_xff_key) AS xffKey,
+      coalesce((t1.policy_ip_nat_place ->> 'place')::int,-1) AS place,
+      coalesce((t1.policy_ip_nat_place ->> 'customPlace')::int,0) AS  customPlace,
+      coalesce(t1.policy_ip_nat_ip_filter,'') AS ipFilter,
+      t1.policy_ip_nat_priority AS priority
+    FROM t_policy_ip_nat t1
+    <where>
+      AND t1.policy_ip_nat_status = 'enable'
+    </where>
+    ORDER BY t1.policy_ip_nat_priority ASC
+  </select>
+
+  <select id="findPolicySslCerts"
+          resultType="com.dbappsecurity.aas.module.dispatch.entity.AllSslCertPolicyVO">
+    SELECT
+      t1.policy_ssl_cert_id AS policySslCertId,
+      coalesce(t1.policy_ssl_cert_key,'') AS policySslCertKey,
+      coalesce(t1.policy_ssl_cert_password,'') AS policySslCertPassword,
+      coalesce(t1.policy_ssl_cert_file_path,'') AS policySslCertFilePath,
+      coalesce(t1.policy_ssl_cert_file_md5,'') AS policySslCertFileMd5
+    FROM t_policy_ssl_cert t1
+    <where>
+      t1.policy_ssl_cert_status = 'enable'
+    </where>
+  </select>
+
+  <select id="findResAppIdListByAppStatus" resultType="string">
+    SELECT
+      app_id
+    from t_res_app
+    where concat('"', app_status::TEXT, '"') IN
+    (SELECT
+       DISTINCT jsonb_array_elements(policy_behavior_api -> 'appStatusList')::TEXT
+     from t_policy_behavior
+     where (policy_behavior_api -> 'apiDimensionClass')::TEXT IN ('"appStatus"'))
+  </select>
+
+  <select id="findRuleApiTypeMarks"
+          resultType="com.dbappsecurity.aas.module.dispatch.entity.AllApiTypeMarkRuleVO">
+    SELECT
+      t1.api_type_mark_rule_id AS apiTypeMarkRuleId,
+      t1.api_type_mark_rule_name AS apiTypeMarkRuleName,
+      t1.api_type_mark_rule_source AS apiTypeMarkRuleSource,
+      t1.api_type_mark_rule_status AS apiTypeMarkRuleStatus,
+      t1.api_type_mark_rule_config AS apiTypeMarkRuleConfig
+    FROM t_api_type_mark_rule t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.api_type_mark_rule_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+      ORDER BY array_position(Array[
+      <foreach collection="ids" item="i" separator=",">
+        #{i}
+      </foreach>
+      ],api_type_mark_rule_id::TEXT)
+    </if>
+  </select>
+
+</mapper>

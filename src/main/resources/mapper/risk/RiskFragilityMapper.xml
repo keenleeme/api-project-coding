@@ -1,0 +1,924 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.fragility.mapper.RiskFragilityMapper">
+
+  <sql id="generalQueryCondition">
+    <include refid="commonQueryCondition" />
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiSrcDomain)">
+      AND (
+      string_to_array(t3.api_src_domain,',') &amp;&amp; string_to_array(#{query.apiSrcDomain}::TEXT,',')
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.apiSrcDomain,"-1")'>
+        OR (t3.api_src_domain IS NULL OR btrim(t3.api_src_domain) = '')
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiDestDomain)">
+      AND (
+      string_to_array(t3.api_dest_domain,',') &amp;&amp; string_to_array(#{query.apiDestDomain}::TEXT,',')
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.apiDestDomain,"-1")'>
+        OR (t3.api_dest_domain IS NULL OR btrim(t3.api_dest_domain) = '')
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagName)">
+      AND string_to_array(t3.req_data_tag_name,',') &amp;&amp; string_to_array(#{query.reqDataTagName}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagName)">
+      AND string_to_array(t3.rsp_data_tag_name,',') &amp;&amp; string_to_array(#{query.rspDataTagName}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagNameAnd)">
+      AND string_to_array(t3.req_data_tag_name,',') @>  string_to_array(#{query.reqDataTagNameAnd}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagNameAnd)">
+      AND string_to_array(t3.rsp_data_tag_name,',') @>  string_to_array(#{query.rspDataTagNameAnd}::TEXT,',')
+    </if>
+    <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyFragilityRiskType)">
+      AND string_to_array(t4.policy_fragility_risk_type,',') &amp;&amp; string_to_array(#{query.policyFragilityRiskType}::TEXT,',')
+    </if>
+  </sql>
+
+  <sql id="ckQueryCondition">
+    <include refid="commonQueryCondition" />
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiSrcDomain)">
+      AND (
+      hasAny(splitByChar(',', assumeNotNull(t3.api_src_domain)), splitByChar(',', #{query.apiSrcDomain}::TEXT))
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.apiSrcDomain,"-1")'>
+        OR (t3.api_src_domain IS NULL OR trimBoth(t3.api_src_domain) = '')
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiDestDomain)">
+      AND (
+      hasAny(splitByChar(',', assumeNotNull(t3.api_dest_domain)), splitByChar(',', #{query.apiDestDomain}::TEXT))
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.apiDestDomain,"-1")'>
+        OR (t3.api_dest_domain IS NULL OR trimBoth(t3.api_dest_domain) = '')
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagName)">
+      AND hasAny(splitByChar(',', t3.req_data_tag_name), splitByChar(',', #{query.reqDataTagName}::TEXT))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagName)">
+      AND hasAny(splitByChar(',', t3.rsp_data_tag_name), splitByChar(',', #{query.rspDataTagName}::TEXT))
+    </if>
+  </sql>
+
+  <sql id="commonQueryCondition">
+    <if test="query.discoverStartTime">
+      AND t1.discover_time >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time &lt;= #{query.discoverEndTime}
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+     open="AND t1.api_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t2.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiPath,',',0, true, true)"
+      open="AND (" item="i" separator="OR" close=")">
+      t3.api_path LIKE CONCAT('%',#{i}::TEXT,'%')
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+     open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskFragilityCurrHandleStatus,',',0, true, true)"
+     open="AND t1.risk_fragility_curr_handle_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskFragilityId,',',0, true, true)"
+      open="AND t1.risk_fragility_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityId,',',0, true, true)"
+      open="AND t1.policy_fragility_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityName,',',0, true, true)"
+     open="AND t1.policy_fragility_name IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityLevel,',',0, true, true)"
+     open="AND t1.policy_fragility_level IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.rspSuccess,',',0, true, true)"
+      open="AND t1.risk_fragility_rsp_success IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.aiInterpretationIsMalicious,',',0, true, true)"
+      open="AND t1.ai_interpretation_is_malicious IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.aiInterpretationIsSuccess,',',0, true, true)"
+      open="AND t1.ai_interpretation_is_success IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="query.noQueryExcluded == 1">
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+    </if>
+    <if test="query.lastActiveStartTime">
+      AND t1.last_active_time >= #{query.lastActiveStartTime}
+    </if>
+    <if test="query.lastActiveEndTime">
+      AND t1.last_active_time &lt;= #{query.lastActiveEndTime}
+    </if>
+  </sql>
+
+  <sql id="reportQueryCondition">
+    <if test="query.discoverStartTime">
+      AND t1.discover_time_fmt >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time_fmt &lt;= #{query.discoverEndTime}
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+             open="AND t1.api_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+             open="AND t1.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiPath,',',0, true, true)"
+             open="AND (" item="i" separator="OR" close=")">
+      t1.api_path LIKE CONCAT('%',#{i}::TEXT,'%')
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+             open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskFragilityCurrHandleStatus,',',0, true, true)"
+             open="AND t1.risk_fragility_curr_handle_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskFragilityId,',',0, true, true)"
+             open="AND t1.risk_fragility_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityId,',',0, true, true)"
+             open="AND t1.policy_fragility_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityName,',',0, true, true)"
+             open="AND t1.policy_fragility_name IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityLevel,',',0, true, true)"
+             open="AND t1.policy_fragility_level IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.rspSuccess,',',0, true, true)"
+             open="AND t1.risk_fragility_rsp_success IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.aiInterpretationIsMalicious,',',0, true, true)"
+             open="AND t1.ai_interpretation_is_malicious IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.aiInterpretationIsSuccess,',',0, true, true)"
+             open="AND t1.ai_interpretation_is_success IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="query.noQueryExcluded == 1">
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiSrcDomain)">
+      AND (
+      hasAny(t1.api_src_domain_arr, splitByChar(',', #{query.apiSrcDomain}::TEXT))
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.apiSrcDomain,"-1")'>
+        OR length(t1.api_src_domain_arr) = 0
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiDestDomain)">
+      AND (
+      hasAny(t1.api_dest_domain_arr, splitByChar(',', #{query.apiDestDomain}::TEXT))
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.apiDestDomain,"-1")'>
+        OR length(t1.api_dest_domain_arr) = 0
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagName)">
+      AND hasAny(t1.req_data_tag_name_arr, splitByChar(',', #{query.reqDataTagName}::TEXT))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagName)">
+      AND hasAny(t1.rsp_data_tag_name_arr, splitByChar(',', #{query.rspDataTagName}::TEXT))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagNameAnd)">
+      AND hasAll(t1.req_data_tag_name_arr, splitByChar(',', #{query.reqDataTagNameAnd}::TEXT))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagNameAnd)">
+      AND hasAll(t1.rsp_data_tag_name_arr, splitByChar(',', #{query.rspDataTagNameAnd}::TEXT))
+    </if>
+    <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyFragilityRiskType)">
+      AND hasAny(splitByChar(',', coalesce(t3.policy_fragility_risk_type, '')), splitByChar(',', #{query.policyFragilityRiskType}::TEXT))
+    </if>
+  </sql>
+
+  <insert id="insertOrUpdateRiskFragilites">
+      INSERT INTO t_risk_fragility
+      (
+        risk_fragility_id,
+        app_id,
+        api_id,
+        alarm_id,
+        policy_fragility_id,
+        policy_fragility_name,
+        policy_fragility_level,
+        discover_time,
+        last_active_time,
+        risk_fragility_curr_handle_status,
+        risk_fragility_curr_handle_comment,
+        risk_fragility_curr_handle_user_id,
+        risk_fragility_curr_handle_time,
+        is_no_more_alarm,
+        risk_fragility_rsp_success
+      )
+      <foreach collection="mergedRiskFragilities" item="i" open="VALUES" separator=",">
+      (
+        #{i.riskFragilityId},
+        #{i.appId},
+        #{i.apiId},
+        #{i.alarmId},
+        #{i.policyFragilityId},
+        #{i.policyFragilityName},
+        #{i.policyFragilityLevel},
+        #{i.discoverTime},
+        #{i.lastActiveTime},
+        #{i.riskFragilityCurrHandleStatus},
+        #{i.riskFragilityCurrHandleComment},
+        #{i.riskFragilityCurrHandleUserId},
+        #{i.riskFragilityCurrHandleTime},
+        #{i.isNoMoreAlarm},
+        #{i.riskFragilityRspSuccess}
+      )
+      </foreach>
+      ON CONFLICT("policy_fragility_id","api_id")
+      DO UPDATE SET
+      app_id = excluded.app_id,
+      alarm_id = excluded.alarm_id,
+      discover_time = excluded.discover_time,
+      last_active_time = excluded.last_active_time,
+      risk_fragility_curr_handle_status = excluded.risk_fragility_curr_handle_status,
+      risk_fragility_curr_handle_comment = excluded.risk_fragility_curr_handle_comment,
+      risk_fragility_curr_handle_user_id = excluded.risk_fragility_curr_handle_user_id,
+      risk_fragility_curr_handle_time = excluded.risk_fragility_curr_handle_time,
+      is_no_more_alarm = excluded.is_no_more_alarm,
+      risk_fragility_rsp_success = excluded.risk_fragility_rsp_success
+      WHERE t_risk_fragility.api_id = excluded.api_id
+          AND t_risk_fragility.policy_fragility_id = excluded.policy_fragility_id
+      AND t_risk_fragility.discover_time > excluded.discover_time
+  </insert>
+
+  <select id="findRiskFragility" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityVO">
+    SELECT
+        t1.risk_fragility_id,
+        t1.alarm_id
+      <if test="!query.relatedQuery">
+       ,t1.api_id,
+        t1.app_id,
+        t1.policy_fragility_id,
+        t1.discover_time discoverTime,
+        COALESCE(t1.last_active_time, t1.discover_time) lastActiveTime,
+        t1.risk_fragility_curr_handle_status,
+        t1.risk_fragility_curr_handle_comment,
+        t1.is_no_more_alarm,
+        t1.risk_fragility_rsp_success rspSuccess,
+        t2.app_status,
+        t2.app_name_view AS app_name,
+        t2.app_domain,
+        t3.api_method,
+        t3.api_path,
+        COALESCE(t3.api_visit_num,0) apiVisitNum,
+        COALESCE(t3.api_no_repeat_data_volume,0) apiNoRepeatDataVolume,
+        t3.req_data_tag_name,
+        t3.rsp_data_tag_name,
+        t1.policy_fragility_name,
+        t1.policy_fragility_level,
+        t1.ai_interpretation_is_malicious,
+        t1.ai_interpretation_is_success,
+        t1.ai_interpretation_result,
+        t1.ai_interpretation_advisor,
+        t4.policy_fragility_risk_type
+      </if>
+      <if test="!query.substepQuery || query.relatedQuery">
+       ,t4.policy_fragility_handle_proposal,
+        t4.policy_fragility_usable_way,
+        t3.api_src_domain,
+        t3.api_src_domain AS api_src_domain_id,
+        t3.api_dest_domain,
+        t3.api_dest_domain AS api_dest_domain_id
+      </if>
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    LEFT JOIN t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+    <where>
+      <include refid="generalQueryCondition" />
+    </where>
+  </select>
+
+  <select id="findRiskFragilityForExport" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityVO">
+    SELECT
+      t1.risk_fragility_id riskFragilityId,
+      t1.api_id apiId,
+      t1.app_id appId,
+      t1.alarm_id alarmId,
+      t1.policy_fragility_id policyFragilityId,
+      t1.discover_time discoverTime,
+      COALESCE(t1.last_active_time, t1.discover_time) lastActiveTime,
+      t1.risk_fragility_curr_handle_status riskFragilityCurrHandleStatus,
+      t1.risk_fragility_curr_handle_comment riskFragilityCurrHandleComment,
+      t1.is_no_more_alarm isNoMoreAlarm,
+      t1.risk_fragility_rsp_success riskFragilityRspSuccess,
+      t2.app_status appStatus,
+      t2.app_name_view AS appName,
+      t3.api_method apiMethod,
+      t3.api_path apiPath,
+      t3.api_src_domain apiSrcDomain,
+      t3.api_src_domain AS api_src_domain_id,
+      t3.api_dest_domain,
+      t3.api_dest_domain AS api_dest_domain_id,
+      t3.api_visit_num apivisitnum,
+      t3.api_no_repeat_data_volume apiNoRepeatDataVolume,
+      t3.req_data_tag_name reqDataTagName,
+      t3.rsp_data_tag_name rspDataTagName,
+      t1.policy_fragility_name policyFragilityName,
+      t1.policy_fragility_level policyFragilityLevel,
+      t4.policy_fragility_handle_proposal policyFragilityHandleProposal,
+      t4.policy_fragility_usable_way policyFragilityUsableWay,
+      la.sip sip,
+      la.sport sport,
+      la.dip dip,
+      la.dport dport,
+      la.rsp_code rspCode,
+      la.rsp_success rspSuccess,
+      la.match_text alarmInfo
+    FROM pg.t_risk_fragility t1
+    LEFT JOIN pg.t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN pg.t_res_api t3 ON t1.api_id = t3.api_id
+    LEFT JOIN pg.t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+    LEFT JOIN default.log_alarm la ON t1.alarm_id::TEXT = la.alarm_id::TEXT
+    <where>
+      <include refid="ckQueryCondition" />
+    </where>
+  </select>
+
+  <select id="findRiskFragilityById" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityVO">
+    SELECT
+      t1.risk_fragility_id,
+      t1.api_id,
+      t1.app_id,
+      t1.alarm_id,
+      t1.policy_fragility_id,
+      t1.discover_time discoverTime,
+      COALESCE(t1.last_active_time, t1.discover_time) lastActiveTime,
+      t1.risk_fragility_curr_handle_status,
+      t1.risk_fragility_curr_handle_comment,
+      CASE WHEN t4.policy_fragility_id IS NULL THEN 1 ELSE t1.is_no_more_alarm END isNoMoreAlarm,
+      t1.policy_fragility_name,
+      t1.policy_fragility_level,
+      t4.policy_fragility_handle_proposal,
+      t4.policy_fragility_usable_way,
+      t4.policy_fragility_risk_type,
+      t1.ai_interpretation_result,
+      t1.ai_interpretation_is_malicious,
+      t1.ai_interpretation_is_success,
+      t1.ai_interpretation_advisor
+    FROM t_risk_fragility t1
+    LEFT JOIN t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+    WHERE t1.risk_fragility_id = #{riskFragilityId}
+  </select>
+
+  <select id="findRiskFragilityPolicyAggregation" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityPolicyAggregationVO">
+    SELECT
+      t1.policy_fragility_name policyFragilityName,
+      count(1) policyFragilityNum
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    LEFT JOIN t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+    <where>
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY policyFragilityName
+    ORDER BY policyFragilityNum DESC
+  </select>
+
+  <select id="findRiskFragilityPolicyLevelAggregation" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityPolicyAggregationVO">
+    SELECT
+    t1.policy_fragility_level::TEXT policyFragilityLevel,
+    t1.policy_fragility_level policyFragilityLevelName,
+    count(1) policyFragilityNum
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    LEFT JOIN t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+    <where>
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY t1.policy_fragility_level
+    ORDER BY policyFragilityLevel DESC
+  </select>
+
+  <select id="findRiskFragilityHandleInfoAggregation" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityHandleInfoAggregationVO">
+    SELECT
+      risk_fragility_curr_handle_status riskFragilityCurrHandleStatus,
+      risk_fragility_curr_handle_status riskFragilityCurrHandleStatusName,
+      count(1) riskFragilityCurrHandleStatusNum
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    LEFT JOIN t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+    <where>
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY risk_fragility_curr_handle_status
+    ORDER BY riskFragilityCurrHandleStatusNum DESC
+  </select>
+
+  <select id="findRiskFragilityApiSrcDomainSelect" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityApiSrcDomainSelectVO">
+    SELECT
+      COALESCE(tdi.ip_dict_id, '-1') apiSrcDomain,
+      COALESCE(tdi.ip_dict_name, '互联网') apiSrcDomainName
+    FROM
+    (SELECT
+       DISTINCT(regexp_split_to_table(t3.api_src_domain, ',')) apiSrcDomain
+     FROM t_risk_fragility t1
+     LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+     LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+     <where>
+       <include refid="generalQueryCondition" />
+     </where>
+     GROUP BY apiSrcDomain) AS asd
+     LEFT JOIN t_dict_ip tdi ON asd.apiSrcDomain = tdi.ip_dict_id::TEXT
+     GROUP BY tdi.ip_dict_id, tdi.ip_dict_name
+  </select>
+
+  <select id="findRiskFragilityApiDestDomainSelect" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityApiDestDomainSelectVO">
+    SELECT
+    COALESCE(tdi.ip_dict_id, '-1') apiDestDomain,
+    COALESCE(tdi.ip_dict_name, '互联网') apiDestDomainName
+    FROM
+    (SELECT
+    DISTINCT(regexp_split_to_table(t3.api_dest_domain, ',')) apiDestDomain
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    <where>
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY apiDestDomain) AS asd
+    LEFT JOIN t_dict_ip tdi ON asd.apiDestDomain = tdi.ip_dict_id::TEXT
+    GROUP BY tdi.ip_dict_id, tdi.ip_dict_name
+  </select>
+
+  <select id="findRiskFragilityAppStatusSelect" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityAppStatusSelectVO">
+    select
+      t2.app_status appStatus,
+      count(DISTINCT t1.risk_fragility_id) appStatusNum
+    from t_risk_fragility t1
+    join t_res_app t2 on t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    <where>
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY appStatus
+    ORDER BY appStatusNum DESC
+  </select>
+
+  <select id="findRiskFragilityDistribution" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityDistributionVO">
+    SELECT
+    t1.policy_fragility_id policyFragilityId,
+    t1.policy_fragility_name policyFragilityName,
+    count(1) policyFragilityNum
+    FROM report_risk_fragility_distribution t1
+    LEFT JOIN pg.t_policy_fragility t3 ON t1.policy_fragility_id = t3.policy_fragility_id
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'fragility'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_fragility_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_fragility_curr_handle_status != 'excluded'
+      <include refid="reportQueryCondition" />
+    </where>
+    GROUP BY policyFragilityId, policyFragilityName
+    ORDER BY policyFragilityNum DESC
+  </select>
+
+  <select id="findRiskFragilityLevelDistribution" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityLevelDistributionVO">
+    SELECT
+    t1.policy_fragility_level policyFragilityLevel,
+    t1.policy_fragility_level policyFragilityLevelName,
+    count(1) policyFragilityLevelNum
+    FROM report_risk_fragility_distribution t1
+    LEFT JOIN pg.t_policy_fragility t3 ON t1.policy_fragility_id = t3.policy_fragility_id
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'fragility'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_fragility_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_fragility_curr_handle_status != 'excluded'
+      <include refid="reportQueryCondition" />
+    </where>
+    GROUP BY t1.policy_fragility_level
+    ORDER BY t1.policy_fragility_level DESC
+  </select>
+
+  <select id="findRiskFragilityAppDistribution" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityAppDistributionVO">
+    SELECT
+    t1.app_id riskFragilityAppId,
+    t1.app_name_view riskFragilityAppName,
+    count(1) riskFragilityAppNum
+    FROM report_risk_fragility_distribution t1
+    LEFT JOIN pg.t_policy_fragility t3 ON t1.policy_fragility_id = t3.policy_fragility_id
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'fragility'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_fragility_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_fragility_curr_handle_status != 'excluded'
+      AND t1.app_id != 0
+      <include refid="reportQueryCondition" />
+    </where>
+    GROUP BY riskFragilityAppId, riskFragilityAppName
+    ORDER BY riskFragilityAppNum DESC
+    LIMIT 5
+  </select>
+
+  <select id="getNotificationGroupList" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.NotificationGroupVO">
+    SELECT
+      notification_group_id notificationGroupId,
+      notification_group_name notificationGroupName
+    FROM t_notification_group
+    WHERE notification_group_channel = #{notificationGroupChannel}
+  </select>
+
+  <select id="findApiVisitNumGroupList" resultType="long">
+    SELECT
+      api_visit_num apiVisitNum
+    from report_risk_fragility_distribution
+    GROUP BY api_id, api_visit_num
+    ORDER BY apiVisitNum desc
+  </select>
+
+  <select id="findApiNoRepeatVolumeGroupList" resultType="long">
+    SELECT
+      api_no_repeat_data_volume apiNoRepeatDataVolume
+    FROM report_risk_fragility_distribution
+    GROUP BY api_id, apiNoRepeatDataVolume
+    ORDER BY apiNoRepeatDataVolume DESC
+  </select>
+
+  <select id="findApiDataTagNumGroupList" resultType="long">
+    SELECT
+        api_data_tag_num apiDataTagNum
+    FROM report_risk_fragility_distribution
+    GROUP BY api_id, apiDataTagNum
+    ORDER BY apiDataTagNum DESC
+  </select>
+
+  <sql id="arrayIntersectionFunc">
+    CREATE OR REPLACE FUNCTION array_intersection(arr1 TEXT[], arr2 TEXT[])
+      RETURNS TEXT[] AS $$
+    DECLARE
+    resultArr TEXT[];
+    BEGIN
+    EXECUTE '
+        SELECT ARRAY(
+            SELECT UNNEST($1) INTERSECT SELECT UNNEST($2)
+        )' INTO resultArr USING arr1, arr2;
+    RETURN resultArr;
+    END;
+    $$ LANGUAGE plpgsql;
+  </sql>
+
+  <select id="findApiSrcDomainNumGroupList" resultType="long">
+    SELECT
+      api_src_domain_num apiSrcDomainNum
+    FROM report_risk_fragility_distribution
+    GROUP BY api_id, apiSrcDomainNum
+    ORDER BY apiSrcDomainNum DESC
+  </select>
+
+  <select id="findRiskFragilityImpactAssessmentResApiNum" resultType="long">
+    SELECT
+    COUNT(DISTINCT api_id)
+    FROM report_risk_fragility_distribution
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(querySql)">
+        ${querySql}
+      </if>
+    </where>
+  </select>
+
+  <select id="findPolicyFragilityIdListByApiIdList" resultType="string">
+    SELECT
+      policy_fragility_id
+    FROM t_risk_fragility
+    WHERE api_id IN
+    <foreach collection="apiIdList" item="i" separator="," open="(" close=")">
+      #{i}
+    </foreach>
+    GROUP BY policy_fragility_id
+  </select>
+
+  <select id="findRiskFragilityByApiIdListAndPolicyId" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragility">
+    SELECT
+      t1.risk_fragility_id,
+      t1.api_id,
+      t1.app_id,
+      t1.alarm_id,
+      t1.policy_fragility_id,
+      t1.discover_time discoverTime,
+      COALESCE(t1.last_active_time, t1.discover_time) lastActiveTime,
+      t1.risk_fragility_curr_handle_status,
+      t1.risk_fragility_curr_handle_comment,
+      t1.is_no_more_alarm
+    FROM t_risk_fragility t1
+    WHERE api_id IN
+    <foreach collection="apiIdList" item="i" separator="," open="(" close=")">
+      #{i}
+    </foreach>
+    AND t1.policy_fragility_id = #{policyFragilityId}
+    ORDER BY t1.discover_time
+    LIMIT 1
+  </select>
+
+  <select id="findRiskFragilitySeverityLevelDistribution" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskSeverityLevelVO">
+    SELECT
+      t1.policy_fragility_level riskSeverityLevel,
+      t1.policy_fragility_level riskSeverityLevelName,
+      count(1) riskSeverityLevelNum
+    FROM t_risk_fragility t1
+    WHERE risk_fragility_curr_handle_status != 'excluded'
+    <if test="query.startTime">
+      AND t1.last_active_time >= to_char(to_timestamp(#{query.startTime}/1000), 'YYYY-MM-DD HH24:MI:SS')::DATE
+    </if>
+    <if test="query.endTime">
+      AND t1.last_active_time &lt;= to_char(to_timestamp(#{query.endTime}/1000), 'YYYY-MM-DD HH24:MI:SS')::DATE
+    </if>
+    GROUP BY t1.policy_fragility_level
+    ORDER BY t1.policy_fragility_level DESC
+  </select>
+
+  <select id="findRiskBehaviorSeverityLevelDistribution" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskSeverityLevelVO">
+    SELECT
+    t1.policy_behavior_level riskSeverityLevel,
+    t1.policy_behavior_level riskSeverityLevelName,
+    count(1) riskSeverityLevelNum
+    FROM t_risk_behavior t1
+    WHERE risk_behavior_curr_handle_status != 'excluded'
+    <if test="query.startTime">
+      AND t1.last_active_time >= to_char(to_timestamp(#{query.startTime}/1000), 'YYYY-MM-DD HH24:MI:SS')::DATE
+    </if>
+    <if test="query.endTime">
+      AND t1.last_active_time &lt;= to_char(to_timestamp(#{query.endTime}/1000), 'YYYY-MM-DD HH24:MI:SS')::DATE
+    </if>
+    GROUP BY t1.policy_behavior_level
+    ORDER BY t1.policy_behavior_level DESC
+  </select>
+
+  <select id="riskFragilityTrend"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT EXTRACT(EPOCH FROM to_timestamp(COALESCE(ta.trendTime,tb.trendTime),#{timeFormatSql}::TEXT)) -8*60*60 AS trendTime,
+           COALESCE(ta.trendValue, 0) AS trendValue
+    FROM (
+           SELECT to_char(t1.last_active_time,#{timeFormatSql}) AS trendTime,count(*) AS trendValue
+           FROM t_risk_fragility t1
+           <where>
+             AND t1.risk_fragility_curr_handle_status != 'excluded'
+             <if test="startTime != null">
+               AND t1.last_active_time >= #{startTime}
+             </if>
+             <if test="endTime != null">
+               AND t1.last_active_time &lt;= #{endTime}
+             </if>
+           </where>
+           GROUP BY trendTime ORDER BY trendTime) ta
+           FULL JOIN(
+      SELECT to_char(b, #{timeFormatSql}) AS trendTime FROM
+        generate_series(to_timestamp(#{startTime}::TEXT,#{timeFormatSql}),to_timestamp(#{endTime}::TEXT,#{timeFormatSql}),#{intervalSql}) AS b
+      GROUP BY trendTime ORDER BY trendTime)tb ON ta.trendTime = tb.trendTime
+  </select>
+
+  <select id="deleteByBatchApiIds">
+    DELETE
+    FROM t_risk_fragility
+    <where> api_id IN
+      <foreach collection="apiIds" open="(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findResFragilityFilterBodyInfo" resultType="com.dbappsecurity.aas.module.system.filterRule.entity.FilterBodyInfoBO">
+    SELECT
+      t1.risk_fragility_id elementId,
+      t2.sip,
+      t2.dip,
+      t2.req_domain "domain",
+      t2.req_url url,
+      t2.http_method httpMethod,
+      t2.rsp_code rspCode
+    FROM pg.t_risk_fragility t1
+    LEFT JOIN log_alarm t2 ON t1.alarm_id::TEXT = t2.alarm_id::TEXT
+    order by t1.risk_fragility_id
+    LIMIT #{pageSize} OFFSET #{offset}
+  </select>
+
+  <select id="findRiskFragilityReqDataTagNameSelect"
+          resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityDataTagNameSelectVO">
+    SELECT
+    dtn.dataTagName,
+    dtn.dataTagName dataTagNameValue
+    FROM
+    (SELECT
+    DISTINCT(regexp_split_to_table(t3.req_data_tag_name, ',')) dataTagName
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    <where>
+      t3.req_data_tag_name IS NOT NULL AND t3.req_data_tag_name != ''
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY dataTagName) AS dtn
+  </select>
+
+  <select id="findRiskFragilityRspDataTagNameSelect"
+          resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityDataTagNameSelectVO">
+    SELECT
+    dtn.dataTagName,
+    dtn.dataTagName dataTagNameValue
+    FROM
+    (SELECT
+    DISTINCT(regexp_split_to_table(t3.rsp_data_tag_name, ',')) dataTagName
+    FROM t_risk_fragility t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+    <where>
+      t3.rsp_data_tag_name IS NOT NULL AND t3.rsp_data_tag_name != ''
+      <include refid="generalQueryCondition" />
+    </where>
+    GROUP BY dataTagName) AS dtn
+  </select>
+
+  <select id="findRiskFragilityPolicyInfo" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityPolicyInfoVO">
+    SELECT
+      policy_fragility_id,
+      policy_fragility_name
+    FROM
+      t_risk_fragility
+    WHERE
+      policy_fragility_id IN
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(policyFragilityId,',',0, true, true)" item="i" open="(" separator="," close=")">
+        #{i}
+      </foreach>
+      and risk_fragility_id = #{riskFragilityId}
+    GROUP BY
+      policy_fragility_id,
+      policy_fragility_name
+  </select>
+  <select id="buildMergedRiskFragilites"
+          resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragility">
+    SELECT DISTINCT ON(t1.policy_fragility_id)
+        #{mergedAppId} AS appId,
+        #{mergedApiId} AS apiId,
+        t1.risk_fragility_id AS riskFragilityId,
+        t1.alarm_id AS alarmId,
+        t1.policy_fragility_id AS policyFragilityId,
+        t1.policy_fragility_name AS policyFragilityName,
+        t1.policy_fragility_level AS policyFragilityLevel,
+        t1.discover_time AS discoverTime,
+        t1.last_active_time AS lastActiveTime,
+        t1.risk_fragility_curr_handle_status AS riskFragilityCurrHandleStatus,
+        t1.risk_fragility_curr_handle_comment AS riskFragilityCurrHandleComment,
+        t1.risk_fragility_curr_handle_user_id AS riskFragilityCurrHandleUserId,
+        t1.risk_fragility_curr_handle_time AS riskFragilityCurrHandleTime,
+        t1.is_no_more_alarm AS isNoMoreAlarm,
+        t1.risk_fragility_rsp_success AS riskFragilityRspSuccess
+    FROM t_risk_fragility t1
+    <where>
+        <choose>
+          <when test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(sourceApis)">
+            <foreach collection="sourceApis" item="i" open="AND t1.api_id IN(" separator="," close=")">
+              #{i}
+            </foreach>
+          </when>
+            <otherwise>false</otherwise>
+        </choose>
+    </where>
+    ORDER BY t1.policy_fragility_id, t1.discover_time ASC
+  </select>
+
+  <select id="findLatestAlarmIdByRiskFragilityId" resultType="string">
+    SELECT
+      alarm_id
+    FROM
+      t_correct_deviation_risk_fragility
+    WHERE
+      risk_fragility_id = #{riskFragilityId}
+    ORDER BY
+      create_time
+    LIMIT 1
+  </select>
+
+  <select id="findRiskFragilityPolicyTypeAggregation"
+          resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityPolicyTypeAggregationVO">
+    select t.policy_fragility_risk_type,
+           count(1) as policyTypeNum
+    from
+      (
+      select unnest(string_to_array(t4.policy_fragility_risk_type,',')) as policy_fragility_risk_type
+      from t_risk_fragility t1
+      LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+      LEFT JOIN t_res_api t3 ON t1.api_id = t3.api_id
+      LEFT JOIN t_policy_fragility t4 ON t1.policy_fragility_id = t4.policy_fragility_id
+      <where>
+        <include refid="generalQueryCondition" />
+        AND t4.policy_fragility_risk_type is not null and btrim(t4.policy_fragility_risk_type) != ''
+      </where>
+      ) t
+    group by t.policy_fragility_risk_type
+    order by policyTypeNum desc
+  </select>
+
+  <select id="getRiskFragilityStatisticsAggResultByHourStreaming" fetchSize="5000" resultSetType="FORWARD_ONLY"
+  resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragility">
+    SELECT
+      t1.risk_fragility_id,
+      t1.alarm_id,
+      t1.last_active_time,
+      t1.policy_fragility_level,
+      t2.policy_fragility_id,
+      t1.policy_fragility_name,
+      t1.risk_fragility_rsp_success,
+      CASE WHEN t2.risk_fragility_curr_handle_status = 'repaired' THEN 'unhandled' ELSE null END AS risk_fragility_curr_handle_status,
+      CASE WHEN t2.risk_fragility_curr_handle_status = 'repaired' THEN '已修复状态下发二次触发，系统自动将风险状态改为"未处理"状态' ELSE null END AS risk_fragility_curr_handle_comment,
+      CASE WHEN t2.risk_fragility_curr_handle_status = 'repaired' THEN now() ELSE null END AS risk_fragility_curr_handle_time,
+      CASE WHEN t2.risk_fragility_curr_handle_status = 'repaired' THEN 'admin' ELSE null END AS risk_fragility_curr_handle_user_id,
+      CASE WHEN t2.risk_fragility_curr_handle_status = 'repaired' THEN 1 ELSE 0 END AS risk_fragility_curr_handle_is_repaired
+    FROM t_risk_fragility_hourly_statistics t1 FINAL
+    JOIN t_risk_fragility  t2 ON t1.risk_fragility_id = t2.risk_fragility_id
+    WHERE t1.statistic_hour = toStartOfHour(now() - INTERVAL 1 HOUR)
+  </select>
+
+  <select id="findRiskFragilityAiInterpretationNeedInfo" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityAiInterpretationBO">
+    SELECT
+      risk_id AS riskFragilityId,
+      api_id AS apiId,
+      policy_id AS policyId,
+      alarm_name AS alarmName,
+      alarm_id AS alarmId,
+      req_line AS reqLine,
+      req_body AS reqBody,
+      req_header_all AS reqHeaderAll,
+      rsp_line AS rspLine,
+      rsp_body AS rspBody,
+      rsp_header_all AS rspHeaderAll
+    from log_alarm
+    where risk_id = #{riskFragilityId}
+    order by create_time DESC, alarm_id desc
+    LIMIT 1
+  </select>
+
+
+</mapper>

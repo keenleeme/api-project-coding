@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.notification.mapper.NotificationGroupMapper">
+
+  <select id="findNotificationGroupPage"
+    resultType="com.dbappsecurity.aas.module.notification.entity.NotificationGroupVO">
+    SELECT
+    t1.notification_group_id,
+    t1.notification_group_name,
+    t1.notification_group_comment,
+    t1.notification_group_channel,
+    t1.notification_group_config
+    FROM t_notification_group t1
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.notificationGroupId,',',0,true,true)"
+        open="AND t1.notification_group_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.notificationGroupName)">
+        AND t1.notification_group_name LIKE CONCAT('%',#{query.notificationGroupName}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.notificationGroupChannel)">
+        AND t1.notification_group_channel = #{query.notificationGroupChannel}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.notificationGroupReceiver)">
+        <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.notificationGroupChannel)">
+          <choose>
+            <when test='query.notificationGroupChannel == @com.dbappsecurity.aas.module.notification.entity.enums.NotificationChannelEnum@SMS'>
+              AND t1.notification_group_config ->> 'smsTo' LIKE CONCAT('%',#{query.notificationGroupReceiver}::TEXT,'%')
+            </when>
+            <when test='query.notificationGroupChannel == @com.dbappsecurity.aas.module.notification.entity.enums.NotificationChannelEnum@MAIL'>
+              AND t1.notification_group_config ->> 'mailTo' LIKE CONCAT('%',#{query.notificationGroupReceiver}::TEXT,'%')
+            </when>
+            <otherwise>
+              AND t1.notification_group_config ->> 'dingtalkTo' LIKE CONCAT('%',#{query.notificationGroupReceiver}::TEXT,'%')
+            </otherwise>
+          </choose>
+        </if>
+      </if>
+    </where>
+  </select>
+
+</mapper>

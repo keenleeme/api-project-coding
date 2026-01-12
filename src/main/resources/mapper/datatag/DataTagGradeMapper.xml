@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.datatag.mapper.DataTagGradeMapper">
+
+  <select id="findDataTagGradeSelect" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagGradeSelectVO">
+    SELECT
+      data_tag_grade_id dataTagGradeId,
+      data_tag_grade_level dataTagGradeLevel,
+      data_tag_grade_name dataTagGradeName
+    FROM t_data_tag_grade t1
+    ORDER BY data_tag_grade_level
+  </select>
+
+  <select id="findDataTagGradeList" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagGradeVO">
+    SELECT
+      data_tag_grade_id,
+      data_tag_grade_level,
+      data_tag_grade_name,
+      data_tag_grade_comment,
+      data_tag_grade_source
+    FROM t_data_tag_grade t1
+    ORDER BY data_tag_grade_source, data_tag_grade_level, create_time
+  </select>
+
+</mapper>

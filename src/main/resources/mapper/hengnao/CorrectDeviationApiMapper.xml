@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.hengnao.mapper.CorrectDeviationApiMapper">
+  <select id="findCorrectDeviationApiPages"
+          resultType="com.dbappsecurity.aas.module.hengnao.entity.CorrectDeviationApi">
+    SELECT
+    DISTINCT ON(t1.api_id)
+    t1.api_id,
+    t1.correct_deviation_api_id,
+    t1.api_id,
+    <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@CONFIRM">
+      CONCAT(t3.proto_app,'://',t3.app_domain,t2.api_path) AS api_path,
+    </if>
+    <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@EXCLUDE">
+      CONCAT(t3.proto_app,'://',t3.app_domain,t2.url_path) AS api_path,
+    </if>
+    t4.req_body,
+    t4.rsp_body,
+    t1.is_api
+    FROM t_correct_deviation_api t1
+    <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@CONFIRM">
+      JOIN t_res_api t2 ON t2.api_id = t1.api_id
+    </if>
+    <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@EXCLUDE">
+      JOIN t_res_url t2 ON t2.url_id = t1.api_id
+    </if>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    LEFT JOIN t_hengnao_api_call_log t4 ON t4.hengnao_api_call_log_id = t1.hengnao_api_call_log_id
+    <where>
+      <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@CONFIRM">
+        AND t1.is_api = 1
+      </if>
+      <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@EXCLUDE">
+        AND t1.is_api = 0
+      </if>
+    </where>
+    ORDER BY t1.api_id,t1.correct_deviation_api_id DESC,t1.create_time DESC
+  </select>
+</mapper>

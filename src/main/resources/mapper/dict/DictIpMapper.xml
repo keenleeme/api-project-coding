@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.dict.ip.mapper.DictIpMapper">
+
+  <select id="findDictIpPage" resultType="com.dbappsecurity.aas.module.dict.ip.entity.DictIpVO">
+    SELECT
+    t1.ip_dict_id,
+    t1.ip_dict_name,
+    t1.ip_dict_expression,
+    t1.ip_dict_comment,
+    t1.ip_dict_source,
+    t1.ip_dict_status,
+    t1.ip_dict_region_name
+    FROM t_dict_ip t1
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.ipDictName)">
+        AND t1.ip_dict_name LIKE CONCAT('%',#{query.ipDictName}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.ipDictComment)">
+        AND t1.ip_dict_comment LIKE CONCAT('%',#{query.ipDictComment}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.ipDictRegionName)">
+        AND t1.ip_dict_region_name LIKE CONCAT('%',#{query.ipDictRegionName}::TEXT,'%')
+      </if>
+      <if test="query.ipDictId">
+        <foreach collection="query.ipDictId"
+          open="AND t1.ip_dict_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+      <if test="query.ipDictSource">
+        <foreach collection="query.ipDictSource"
+          open="AND t1.ip_dict_source IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+      <if test="query.ipDictStatus">
+        <foreach collection="query.ipDictStatus"
+         open="AND t1.ip_dict_status IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+      <if test="query.ipGroupId">
+        <!--TODO: 暂不开发-->
+      </if>
+    </where>
+    ORDER BY t1.create_time DESC
+  </select>
+
+  <select id="findIpDictNameByIpDictId" resultType="string" flushCache="false">
+    SELECT string_agg(t2.ip_dict_name,',')
+    FROM (
+        SELECT DISTINCT(unnest(string_to_array(#{ipDictId}::TEXT,','))) AS id
+         ) t1
+    LEFT JOIN (
+        SELECT ip_dict_name, ip_dict_id::TEXT
+        FROM t_dict_ip WHERE string_to_array(ip_dict_id::TEXT,',') &amp;&amp; string_to_array(#{ipDictId}::TEXT,',')
+    ) t2 ON t2.ip_dict_id = t1.id
+    WHERE  t1.id IS NOT NULL AND t1.id != ''
+  </select>
+
+  <select id="checkDependenciesBetweenApiTypeMarkRuleAndDictIp" resultType="java.lang.String">
+    WITH RECURSIVE recursiveCheckRule(name,json_element) AS(
+      SELECT
+        t1.api_type_mark_rule_name,
+        t1.api_type_mark_rule_config
+      FROM t_api_type_mark_rule t1
+      UNION
+      SELECT
+        t1.name,
+        jsonb_array_elements(
+          CASE WHEN jsonb_typeof(t1.json_element) = 'array' THEN t1.json_element
+               WHEN jsonb_exists(t1.json_element,'subItemList') THEN t1.json_element -> 'subItemList' END
+        ) AS json_element
+      FROM recursiveCheckRule t1
+      WHERE jsonb_typeof(t1.json_element) = 'array' OR jsonb_typeof(t1.json_element) = 'object' AND t1.json_element != '{}'::jsonb
+      )
+    SELECT
+      CONCAT(t5.ip_dict_name,'同',STRING_AGG(t4.name,'、'))
+    FROM(
+          SELECT
+            t3.name,unnest(json_arr_to_text_arr(t3.json_element#>'{ruleConfig,ipDictIdList}')) AS ip_dict_id
+          FROM recursiveCheckRule t3
+          WHERE t3.json_element->>'ruleClass' = 'ruleApiTypeMarkQuaternion' AND t3.json_element#>>'{ruleConfig,quaternionClass}' = ANY(ARRAY ['sip','dip'])
+            AND t3.json_element#>>'{ruleConfig,quaternionCategory}' = 'ipDict'
+        )t4
+          JOIN t_dict_ip t5 ON t5.ip_dict_id::TEXT = t4.ip_dict_id
+    <where>
+      <foreach collection="ids"
+        open="AND t4.ip_dict_id IN(" separator="," close=")" item="i">
+        #{i}::TEXT
+      </foreach>
+    </where>
+    GROUP BY t5.ip_dict_name
+  </select>
+  <select id="checkDependenciesFragilityPolicyBetweenAndDictIp" resultType="java.lang.String">
+    WITH RECURSIVE recursiveCheckRule(name,json_element) AS(
+      SELECT
+        t1.policy_fragility_name,
+        t1.policy_fragility_check_rule
+      FROM t_policy_fragility t1
+      UNION
+      SELECT
+        t1.name,
+        jsonb_array_elements(
+          CASE WHEN jsonb_typeof(t1.json_element) = 'array' THEN t1.json_element
+               WHEN jsonb_exists(t1.json_element,'subItemList') THEN t1.json_element -> 'subItemList' END
+        ) AS json_element
+      FROM recursiveCheckRule t1
+      WHERE jsonb_typeof(t1.json_element) = 'array' OR jsonb_typeof(t1.json_element) = 'object' AND t1.json_element != '{}'::jsonb
+      )
+    SELECT
+      CONCAT(t5.ip_dict_name,'同',STRING_AGG(t4.name,'、'))
+    FROM(
+          SELECT
+            t3.name,unnest(json_arr_to_text_arr(t3.json_element#>'{ruleConfig,ipDictIdList}')) AS ip_dict_id
+          FROM recursiveCheckRule t3
+          WHERE t3.json_element->>'ruleClass' = 'ruleFragilityQuaternion' AND t3.json_element#>>'{ruleConfig,quaternionClass}' = ANY(ARRAY ['sip','dip'])
+            AND t3.json_element#>>'{ruleConfig,quaternionCategory}' = 'ipDict'
+        )t4
+          JOIN t_dict_ip t5 ON t5.ip_dict_id::TEXT = t4.ip_dict_id
+    <where>
+      <foreach collection="ids"
+        open="AND t4.ip_dict_id IN(" separator="," close=")" item="i">
+        #{i}::TEXT
+      </foreach>
+    </where>
+    GROUP BY t5.ip_dict_name
+  </select>
+
+  <select id="checkDependenciesBehaviorPolicyBetweenAndDictIp" resultType="java.lang.String">
+    WITH policy_behavior_ip_dict_query AS (
+      SELECT DISTINCT t1.policy_behavior_id,t1.policy_behavior_name,unnest(json_arr_to_text_arr(t1.policy_behavior_body->'ipDictIdList')) AS dict_ip_id
+      FROM t_policy_behavior t1
+      WHERE t1.policy_behavior_body->>'bodyDimensionClass' = 'ip' AND t1.policy_behavior_body->>'ipMethod' = 'ipDict'
+    )
+    SELECT t2.ip_dict_name, STRING_AGG(t1.policy_behavior_name,'、') FROM  policy_behavior_ip_dict_query t1
+    JOIN t_dict_ip t2 ON t2.ip_dict_id::TEXT = t1.dict_ip_id
+    <where>
+      <foreach collection="ids"
+        open="AND t2.ip_dict_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t2.ip_dict_name
+  </select>
+
+</mapper>

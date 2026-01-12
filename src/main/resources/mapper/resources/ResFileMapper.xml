@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResFileMapper">
+
+  <sql id="generalSqlCondition">
+    <if test="query.discoverStartTime">
+      AND t1.discover_time >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time &lt;= #{query.discoverEndTime}
+    </if>
+    <if test="query.lastActiveStartTime">
+      AND t1.last_active_time >= #{query.lastActiveStartTime}
+    </if>
+    <if test="query.lastActiveEndTime">
+      AND t1.last_active_time &lt;= #{query.lastActiveEndTime}
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.fileName,',',0, true, true)"
+      open="AND (" item="i" separator="OR" close=")">
+      t1.file_name LIKE CONCAT('%',#{i}::TEXT,'%')
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.fileType,',',0, true, true)"
+      open="AND t1.file_type IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileSizeGe)">
+      AND t1.file_size >= #{query.fileSizeGe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileSizeLe)">
+      AND t1.file_size &lt;= #{query.fileSizeLe}
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+      open="AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.fileResId,',',0, true, true)"
+      open="AND t1.file_res_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dataTagName)">
+      AND string_to_array(t1.data_tag_name,',') &amp;&amp;  string_to_array(#{query.dataTagName}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dataTagNameAnd)">
+      AND string_to_array(t1.data_tag_name,',') @>  string_to_array(#{query.dataTagNameAnd}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sensitiveDataTag)">
+      AND string_to_array(t1.data_tag_name,',') @&gt; string_to_array(#{query.sensitiveDataTag}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileDownloadCountGe)">
+      AND t1.file_download_count >= #{query.fileDownloadCountGe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileDownloadCountLe)">
+      AND t1.file_download_count &lt;= #{query.fileDownloadCountLe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileUploadCountGe)">
+      AND t1.file_upload_count >= #{query.fileUploadCountGe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileUploadCountLe)">
+      AND t1.file_upload_count &lt;= #{query.fileUploadCountLe}
+    </if>
+  </sql>
+
+  <select id="findResFilePage" resultType="com.dbappsecurity.aas.module.resources.entity.ResFileVO">
+    SELECT
+    t1.file_res_id,
+    t1.file_name,
+    t1.file_size,
+    t1.file_checksum,
+    t1.file_type,
+    t1.discover_time,
+    t1.data_tag_name,
+    COALESCE(t1.last_active_time, t1.discover_time) last_active_time,
+    STRING_AGG(t3.app_id::TEXT, ',') AS appId,
+    STRING_AGG(t3.app_name_view, ',') AS appName,
+    STRING_AGG(t3.app_status::TEXT, ',') AS appStatus,
+    STRING_AGG(t3.app_domain,',') AS appDomain,
+    t1.file_download_count,
+    t1.file_upload_count
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+    GROUP BY t1.file_res_id
+  </select>
+
+  <select id="findResFileSimplePage"
+    resultType="com.dbappsecurity.aas.module.resources.entity.ResFileVO">
+    SELECT
+    t1.file_res_id,
+    t1.file_name,
+    t1.discover_time,
+    COALESCE(t1.last_active_time, t1.discover_time) last_active_time,
+    string_agg(t3.app_id::TEXT,',') AS appId,
+    string_agg(t3.app_name_view,',') AS appName
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+    GROUP BY t1.file_res_id
+  </select>
+
+  <update id="updateResFile" parameterType="com.dbappsecurity.aas.module.resources.entity.ResFile">
+    UPDATE t_res_file
+    SET file_upload_count   = #{fileUploadCount},
+        file_download_count = #{fileDownloadCount},
+        last_active_time    = #{lastActiveTime},
+        data_tag_name       = #{dataTagName},
+        update_time         = now()
+    WHERE file_res_id = #{fileResId}
+  </update>
+
+  <select id="findResFileTypeTop10"
+    resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT COALESCE(file_type, '-') "name",
+           count(DISTINCT t1.file_res_id) "value"
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open=" AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+    GROUP BY file_type
+    ORDER BY "value" DESC
+    LIMIT 10
+  </select>
+
+  <select id="findResFileAppTop10"
+    resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT t2.app_id   businessId,
+           t2.app_domain "name",
+           count(DISTINCT t1.file_res_id) "value"
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t3 ON t1.file_res_id = t3.file_res_id
+    JOIN t_res_app t2 ON t3.app_id = t2.app_id
+    <foreach collection="query.authAppIdList" open=" AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+    GROUP BY t2.app_id, t2.app_domain
+    ORDER BY "value" DESC
+    LIMIT 10
+  </select>
+
+  <select id="findResFileSensitiveData"
+    resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+    #{query.sensitiveDataTag} AS "name",
+    count(DISTINCT t1.file_res_id) "value"
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open=" AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+  </select>
+
+  <select id="getResFileFileTypeSelect" resultType="java.lang.String">
+    SELECT
+    DISTINCT t1.file_type
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      t1.file_type IS NOT NULL AND t1.file_type != ''
+      <include refid="generalSqlCondition"/>
+    </where>
+  </select>
+
+  <select id="findResFileExcelExportPage"
+          resultType="com.dbappsecurity.aas.module.resources.entity.ResFileExcelVO">
+    SELECT
+    t1.file_res_id,
+    t1.file_name,
+    t1.file_size,
+    t1.file_checksum,
+    t1.file_type,
+    t1.discover_time,
+    t1.data_tag_name,
+    COALESCE(t1.last_active_time, t1.discover_time) last_active_time,
+    STRING_AGG(t3.app_id::TEXT, ',') AS appId,
+    STRING_AGG(t3.app_name_view, ',') AS appName,
+    STRING_AGG(t3.app_status::TEXT, ',') AS appStatus,
+    STRING_AGG(array_to_string(t3.app_ip_port,','), '/') AS appIpPort,
+    STRING_AGG(t3.proto_app::TEXT, ',') AS protoApp,
+    STRING_AGG(t3.app_domain,',') AS appDomain,
+    t1.file_download_count,
+    t1.file_upload_count
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open=" AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+    GROUP BY t1.file_res_id
+  </select>
+  <select id="resFileRelateAppGroup"
+          resultType="com.dbappsecurity.aas.module.resources.entity.RelateAppGroupVO">
+    SELECT
+    t3.app_id AS appId,
+    t3.app_name_view AS appName,
+    COUNT(*) AS count
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    <foreach collection="query.authAppIdList" open=" AND t2.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    <where>
+      <include refid="generalSqlCondition"/>
+    </where>
+    GROUP BY t3.app_id,t3.app_name_view
+  </select>
+
+</mapper>

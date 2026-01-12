@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.hengnao.mapper.HengnaoMapper">
+
+  <sql id="logAuditPageQueryCondition">
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.auditLogId)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.auditLogId,',',0, true, true)"
+        open="t1.audit_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+      <if test="query.apiPathQueryConditionList[0].isApiAudit == -1">
+        AND t1.is_api_audit = -1
+      </if>
+      AND t1.is_api_audit = #{query.apiPathQueryConditionList[0].isApiAudit}
+      AND
+      <foreach collection="query.apiPathQueryConditionList" open="(" item="i" separator="OR" close=")">
+        (
+        t1.http_method = #{i.httpMethod}
+        AND (
+        <foreach collection="i.appIdQueryCondition.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIdQueryCondition.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+        <choose>
+          <when
+            test="i.apiPathSegments != null and i.apiPathSegments == '{}' and i.apiPthLength != null and i.apiPthLength == 0">
+            AND t1.api_path_segments = #{i.apiPathSegments}
+          </when>
+          <otherwise>
+            <foreach collection="@cn.hutool.json.JSONUtil@toBean(i.apiPathSegments,@java.util.Map@class).entrySet()"
+              index="key" item="value"
+              open="AND (" separator="AND" close=")">
+              t1.api_path_segments[#{key}] = #{value}
+            </foreach>
+            <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(i.apiPthLength)">
+              AND #{i.apiPthLength} = length(mapKeys(t1.api_path_segments))
+            </if>
+          </otherwise>
+        </choose>
+        )
+      </foreach>
+    </if>
+    <if test="query.startTime">
+      AND t1.event_time >= #{query.startTime}
+    </if>
+    <if test="query.endTime">
+      AND t1.event_time &lt;= #{query.endTime}
+    </if>
+    <if test="withDataTag">
+      AND notEmpty(rsp_data_tag_name_all)
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.startPartitionName)">
+      AND toYYYYMMDD(event_time_fmt) between #{query.startPartitionName} and #{query.endPartitionName}
+    </if>
+  </sql>
+
+  <select id="findLatestAuditLogByApi" resultType="com.dbappsecurity.aas.module.hengnao.entity.ReqRspResultData">
+    SELECT
+    audit_id,
+    req_line,
+    toJSONString(req_header_all) req_header_all,
+    req_body,
+    rsp_line,
+    toJSONString(rsp_header_all) rsp_header_all,
+    rsp_body
+    FROM log_audit_api_sample t1
+    <where>
+      proto_app != 'websocket'
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(apiId)">
+        AND api_id = #{apiId}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(auditId)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(auditId,',',0, true, true)"
+          open="audit_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="withDataTag">
+        AND notEmpty(rsp_data_tag_name_all)
+      </if>
+    </where>
+    ORDER BY event_time
+    LIMIT 1
+  </select>
+
+  <select id="findResApiIdByCreateTime" resultType="string">
+    SELECT
+    api_id
+    FROM
+    t_res_api
+    <where>
+      is_scanning_assets = 0
+      and api_class = 'api'
+      and api_id > #{maxId}
+      <if test="startTime != null">
+        and create_time >= #{startTime}
+      </if>
+      <if test="endTime != null">
+        and create_time &lt;= #{endTime}
+      </if>
+      <if test="withDataTag">
+        AND ai_interpretation_is_api = 1
+        AND (ai_interpretation_business_type IS NULL OR ai_interpretation_business_type = '')
+      </if>
+      <if test="!withDataTag">
+        AND ai_interpretation_is_api IS NULL
+      </if>
+    </where>
+    ORDER BY api_id ASC
+    limit #{pageSize}
+  </select>
+
+  <select id="findLatestRiskFragilityLogCount" resultType="long">
+    SELECT
+      count(1)
+    FROM t_risk_fragility
+    <where>
+      <if test="startTime != null">
+        create_time >= #{startTime}
+      </if>
+      <if test="endTime != null">
+        and create_time &lt;= #{endTime}
+      </if>
+    </where>
+  </select>
+
+  <select id="findLatestRiskFragilityLog" resultType="com.dbappsecurity.aas.module.hengnao.entity.ReqRspResultData">
+    SELECT
+      t2.risk_fragility_id riskFragilityId,
+      t2.api_id apiId,
+      t1.req_line,
+      t1.rsp_line,
+      t1.req_header_all,
+      t1.rsp_header_all,
+      t1.req_body,
+      t1.rsp_body
+    FROM log_alarm t1
+    RIGHT JOIN pg.t_risk_fragility t2 ON t1.alarm_id::TEXT = t2.alarm_id::TEXT
+    <where>
+      <if test="startTime != null">
+        create_time >= #{startTime}
+      </if>
+      <if test="endTime != null">
+        and create_time &lt;= #{endTime}
+      </if>
+    </where>
+    offset #{offset} limit #{pageSize}
+  </select>
+
+  <select id="findResAppListByCreateTime" resultType="string">
+    SELECT
+      distinct(app_id)
+    from t_res_api
+    <where>
+      <if test="startTime != null">
+        create_time >= #{startTime}
+      </if>
+      <if test="endTime != null">
+        and create_time &lt;= #{endTime}
+      </if>
+    </where>
+  </select>
+
+  <select id="findResApiIdByAppIdAndCreateTime" resultType="string">
+    SELECT
+    api_id
+    FROM
+    t_res_api
+    <where>
+      app_id = #{appId}
+      <if test="startTime != null">
+        and create_time >= #{startTime}
+      </if>
+      <if test="endTime != null">
+        and create_time &lt;= #{endTime}
+      </if>
+    </where>
+  </select>
+
+  <select id="findResApiList" resultType="com.dbappsecurity.aas.module.resources.entity.ResApi">
+    select
+      api_id,
+      api_method,
+      api_path
+    from t_res_api
+    <where>
+      api_param_config IS NULL
+      and api_id > #{maxId}
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(appId)">
+        and app_id = #{appId}
+      </if>
+      <if test="apiPathLength != null">
+        and json_array_length(jsonb_path_query_array(api_path_segments, '$.keyvalue()')::json) = #{apiPathLength}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(apiMethod)">
+        and api_method = #{apiMethod}
+      </if>
+    </where>
+    ORDER BY api_id ASC
+    LIMIT #{pageSize}
+  </select>
+
+  <select id="findResApiListForMerge" resultType="com.dbappsecurity.aas.module.resources.entity.ResApi">
+    select
+    from t_res_api
+    where app_id = #{appId} and api_method = #{apiMethod}
+    <choose>
+      <when
+        test="apiPathSegments != null and apiPathSegments == '{}' and apiPthLength != null and apiPthLength == 0">
+        AND t1.api_path_segments = #{apiPathSegments}
+      </when>
+      <otherwise>
+        <foreach collection="@cn.hutool.json.JSONUtil@toBean(apiPathSegments,@java.util.Map@class).entrySet()"
+          index="key" item="value"
+          open="AND (" separator="AND" close=")">
+          api_path_segments[#{key}] = #{value}
+        </foreach>
+        <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(apiPthLength)">
+          AND #{apiPthLength} = length(mapKeys(api_path_segments))
+        </if>
+      </otherwise>
+    </choose>
+  </select>
+
+  <select id="generateCockpitStatisticsInfo"
+          resultType="com.dbappsecurity.aas.module.hengnao.entity.CockpitStatisticsInfoVO">
+
+    SELECT
+      SUM(t1.auditApiNum) AS auditApiNum,
+      SUM(t1.auditApiAiJudgeNum) AS auditApiAiJudgeNum,
+      SUM(t1.auditApiConfirmNum) AS auditApiConfirmNum,
+      SUM(t1.auditApiExcludeNum) AS auditApiExcludeNum,
+      SUM(t1.sensitiveApiNum) AS sensitiveApiNum,
+      SUM(t1.sensitiveApiAiJudgeNum) AS sensitiveApiAiJudgeNum,
+      SUM(t1.sensitiveApiConfirmNum) AS sensitiveApiConfirmNum,
+      SUM(t1.sensitiveApiExcludeNum) AS sensitiveApiExcludeNum,
+      SUM(t1.riskFragilityNum) AS riskFragilityNum,
+      SUM(t1.riskFragilityAiJudgeNum) AS riskFragilityAiJudgeNum,
+      SUM(t1.riskFragilityConfirmNum) AS riskFragilityConfirmNum,
+      SUM(t1.riskFragilityExcludeNum) AS riskFragilityExcludeNum
+    FROM (
+           SELECT
+             COUNT(*) AS auditApiNum,
+             0 AS auditApiAiJudgeNum,
+             0 AS auditApiConfirmNum,
+             0 AS auditApiExcludeNum,
+             COUNT(*) FILTER ( WHERE length(t1.req_data_tag_name) > 0 OR length(t1.rsp_data_tag_name) > 0) AS sensitiveApiNum,
+             0 AS sensitiveApiAiJudgeNum,
+             0 AS sensitiveApiConfirmNum,
+             0 AS sensitiveApiExcludeNum,
+             0 AS riskFragilityNum,
+             0 AS riskFragilityAiJudgeNum,
+             0 AS riskFragilityConfirmNum,
+             0 AS riskFragilityExcludeNum
+           FROM t_res_api t1
+           where t1.is_scanning_assets = 0
+
+           UNION ALL
+
+           SELECT
+             0 AS auditApiNum,
+             COUNT(DISTINCT t1.api_id) AS auditApiAiJudgeNum,
+             COUNT(DISTINCT t1.api_id) FILTER ( WHERE t1.is_api = 1) AS auditApiConfirmNum,
+             COUNT(DISTINCT t1.api_id) - COUNT(DISTINCT t1.api_id) FILTER ( WHERE t1.is_api = 1) AS auditApiExcludeNum,
+             --  COUNT(DISTINCT t1.api_id) FILTER ( WHERE t1.is_api = 0 ) AS auditApiExcludeNum
+             0 AS sensitiveApiNum,
+             0 AS sensitiveApiAiJudgeNum,
+             0 AS sensitiveApiConfirmNum,
+             0 AS sensitiveApiExcludeNum,
+             0 AS riskFragilityNum,
+             0 AS riskFragilityAiJudgeNum,
+             0 AS riskFragilityConfirmNum,
+             0 AS riskFragilityExcludeNum
+           FROM t_correct_deviation_api t1
+          JOIN t_res_api t2 ON t2.api_id = t1.api_id and t2.is_scanning_assets = 0
+          JOIN t_res_app t3 ON t3.app_id = t2.app_id
+
+
+           UNION ALL
+
+           SELECT
+             0 AS auditApiNum,
+             0 AS auditApiAiJudgeNum,
+             0 AS auditApiConfirmNum,
+             0 AS auditApiExcludeNum,
+             0 AS sensitiveApiNum,
+             COUNT(DISTINCT t1.api_id) AS sensitiveApiAiJudgeNum,
+             COUNT(DISTINCT t1.api_id) FILTER ( WHERE trim(t1.sensitive_info_tags) != '' AND t1.sensitive_info_tags IS NOT NULL) AS sensitiveApiConfirmNum,
+             COUNT(DISTINCT t1.api_id) - COUNT(DISTINCT t1.api_id) FILTER ( WHERE trim(t1.sensitive_info_tags) != '' AND t1.sensitive_info_tags IS NOT NULL) AS sensitiveApiExcludeNum,
+             0 AS riskFragilityNum,
+             0 AS riskFragilityAiJudgeNum,
+             0 AS riskFragilityConfirmNum,
+             0 AS riskFragilityExcludeNum
+            -- COUNT(DISTINCT t1.api_id) FILTER ( WHERE  1=1) AS sensitiveApiExcludeNum
+           FROM t_correct_deviation_sensitive_api t1
+          JOIN t_res_api t2 ON t2.api_id = t1.api_id and t2.is_scanning_assets = 0
+          JOIN t_res_app t3 ON t3.app_id = t2.app_id
+
+           UNION ALL
+
+           SELECT
+             0 AS auditApiNum,
+             0 AS auditApiAiJudgeNum,
+             0 AS auditApiConfirmNum,
+             0 AS auditApiExcludeNum,
+             0 AS sensitiveApiNum,
+             0 AS sensitiveApiAiJudgeNum,
+             0 AS sensitiveApiConfirmNum,
+             0 AS sensitiveApiExcludeNum,
+             COUNT(*) AS riskFragilityNum,
+             0 AS riskFragilityAiJudgeNum,
+             0 AS riskFragilityConfirmNum,
+             0 AS riskFragilityExcludeNum
+           FROM t_risk_fragility
+
+           UNION ALL
+
+           SELECT
+             0 AS auditApiNum,
+             0 AS auditApiAiJudgeNum,
+             0 AS auditApiConfirmNum,
+             0 AS auditApiExcludeNum,
+             0 AS sensitiveApiNum,
+             0 AS sensitiveApiAiJudgeNum,
+             0 AS sensitiveApiConfirmNum,
+             0 AS sensitiveApiExcludeNum,
+             0 AS riskFragilityNum,
+             COUNT(DISTINCT t1.risk_fragility_id) AS riskFragilityAiJudgeNum,
+             COUNT(DISTINCT t1.risk_fragility_id)
+               FILTER (WHERE t1.is_malicious != 1 AND t1.is_success != 1) AS riskFragilityConfitmNum,
+             COUNT(DISTINCT t1.risk_fragility_id) - COUNT(DISTINCT t1.risk_fragility_id)
+               FILTER (WHERE t1.is_malicious != 1 AND t1.is_success != 1) AS riskFragilityExcludeNum
+           -- COUNT(DISTINCT t1.risk_fragility_id)
+           --      FILTER (WHERE false = (t1.is_malicious = 2 AND t1.is_success = 1)) AS riskFragilityExcludeNum
+           FROM t_correct_deviation_risk_fragility t1
+                  JOIN t_res_api t2 ON t2.api_id = t1.api_id and t2.is_scanning_assets = 0
+                  JOIN t_res_app t3 ON t3.app_id = t2.app_id
+                  JOIN t_risk_fragility t4 ON t4.risk_fragility_id = t1.risk_fragility_id
+         )t1
+  </select>
+
+  <select id="findResApiPathLengthByAppId" resultType="com.dbappsecurity.aas.module.hengnao.entity.ResApiAggregateBO">
+    SELECT
+      json_array_length(jsonb_path_query_array(api_path_segments, '$.keyvalue()')::json) apiPathLength,
+      count(1) apiNum
+    from t_res_api
+    where ai_interpretation_is_api = 1
+    and api_param_config IS NULL
+    and json_array_length(jsonb_path_query_array(api_path_segments, '$.keyvalue()')::json) > 0
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(appId)">
+      and app_id = #{appId}
+    </if>
+    group by json_array_length(jsonb_path_query_array(api_path_segments, '$.keyvalue()')::json)
+    HAVING count(1) > 5
+    ORDER BY apiPathLength
+  </select>
+
+  <select id="findResApiMethodByAppIdAndApiPathLength" resultType="com.dbappsecurity.aas.module.hengnao.entity.ResApiAggregateBO">
+    SELECT
+      api_method apiMethod,
+      count(1) apiNum
+    from t_res_api
+    where ai_interpretation_is_api = 1
+    and api_param_config IS NULL
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(appId)">
+      and app_id = #{appId}
+    </if>
+    <if test="apiPathLength != null">
+      and json_array_length(jsonb_path_query_array(api_path_segments, '$.keyvalue()')::json) = #{apiPathLength}
+    </if>
+    GROUP BY api_method
+    HAVING count(1) > 5
+  </select>
+
+</mapper>

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.policy.apiDivision.mapper.PolicyArtificialDivisionMapper">
+
+  <select id="findPolicyArtificialDivisionPages"
+    resultType="com.dbappsecurity.aas.module.policy.apiDivision.entity.PolicyArtificialDivisionVO">
+    select
+      t1.policy_artificial_division_id policyArtificialDivisionId,
+      t2.api_id resourceId,
+      t3.app_name_view AS appName,
+      t2.api_path apiPath,
+      t2.api_name apiName,
+      t2.api_method apiMethod,
+      t1.resource_type resourceType,
+      t1.create_time createTime
+    from t_policy_artificial_division t1
+    join t_res_api t2 on t1.resource_id = t2.api_id and t1.resource_type = 'api'
+    join t_res_app t3 on t2.app_id = t3.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resourceType)">
+        AND t1.resource_type = #{query.resourceType}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+        AND t2.api_path LIKE concat('%', #{query.apiPath}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiName)">
+        AND t2.api_name LIKE concat('%', #{query.apiName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="query.authAppIdList" open="AND t3.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+
+    UNION ALL
+
+    select
+      t1.policy_artificial_division_id policyArtificialDivisionId,
+      t2.url_id resourceId,
+      t3.app_name_view AS appName,
+      t2.url_path apiPath,
+      t2.url_name apiName,
+      t2.http_method apiMethod,
+      t1.resource_type resourceType,
+      t1.create_time createTime
+    from t_policy_artificial_division t1
+    join t_res_url t2 on t1.resource_id = t2.url_id and t1.resource_type = 'url'
+    join t_res_app t3 on t2.app_id = t3.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resourceType)">
+        AND t1.resource_type = #{query.resourceType}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+        AND t2.url_path LIKE concat('%', #{query.apiPath}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiName)">
+        AND t2.url_name LIKE concat('%', #{query.apiName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="query.authAppIdList" open="AND t3.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    ORDER BY createTime DESC
+  </select>
+
+  <select id="findPolicyArtificialDivisionTypeAgg" resultType="com.dbappsecurity.aas.module.policy.apiDivision.entity.PolicyArtificialDivisionTypeAggVO">
+    select
+      t1.resource_type resourceType,
+      count(1) resourceTypeNum
+    from t_policy_artificial_division t1
+    join t_res_api t2 on t1.resource_id = t2.api_id and t1.resource_type = 'api'
+    join t_res_app t3 on t2.app_id = t3.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+        AND t2.api_path LIKE concat('%', #{query.apiPath}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiName)">
+        AND t2.api_name LIKE concat('%', #{query.apiName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+    </where>
+    group by resourceType
+
+    UNION ALL
+
+    select
+      t1.resource_type resourceType,
+      count(1) resourceTypeNum
+    from t_policy_artificial_division t1
+    join t_res_url t2 on t1.resource_id = t2.url_id and t1.resource_type = 'url'
+    join t_res_app t3 on t2.app_id = t3.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+        AND t2.url_path LIKE concat('%', #{query.apiPath}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiName)">
+        AND t2.url_name LIKE concat('%', #{query.apiName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+    </where>
+    group by resourceType
+  </select>
+
+</mapper>

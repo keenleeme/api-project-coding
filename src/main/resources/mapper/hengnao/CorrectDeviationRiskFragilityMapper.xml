@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.hengnao.mapper.CorrectDeviationRiskFragilityMapper">
+  <select id="findCorrectDeviationRiskFragilityPage"
+          resultType="com.dbappsecurity.aas.module.hengnao.entity.CorrectDeviationRiskFragility">
+    SELECT DISTINCT ON(t1.risk_fragility_id)
+    t1.risk_fragility_id,
+    t1.correct_deviation_risk_fragility_id,
+    CONCAT(t3.proto_app, '://', t3.app_domain,t2.api_path) AS api_path,
+    t4.policy_fragility_name,
+    t4.last_active_time,
+    t1.result AS correction_reason,
+    t5.req_body,
+    t5.rsp_body
+    FROM t_correct_deviation_risk_fragility t1
+    JOIN t_res_api t2 ON t2.api_id = t1.api_id
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+    JOIN t_risk_fragility t4 ON t4.risk_fragility_id = t1.risk_fragility_id
+    LEFT JOIN t_hengnao_api_call_log t5 ON t5.hengnao_api_call_log_id = t1.hengnao_api_call_log_id
+    <where>
+      <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@CONFIRM">
+        AND t4.ai_interpretation_is_malicious = 2
+      </if>
+      <if test="query.hengnaoQueryTabCode ==
+      @com.dbappsecurity.aas.module.hengnao.entity.HengnaoQueryTabCodeEnum@EXCLUDE">
+        AND t4.ai_interpretation_is_malicious != 2
+      </if>
+    </where>
+    ORDER BY t1.risk_fragility_id,t1.correct_deviation_risk_fragility_id DESC,t1.create_time DESC
+  </select>
+</mapper>

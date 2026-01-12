@@ -1,0 +1,57 @@
+package ${package.Controller};
+
+
+import org.springframework.web.bind.annotation.RequestMapping;
+
+#if(${restControllerStyle})
+import org.springframework.web.bind.annotation.RestController;
+#else
+import org.springframework.stereotype.Controller;
+#end
+#if(${superControllerClassPackage})
+import ${superControllerClassPackage};
+#end
+import ${package.ServiceImpl}.${table.serviceImplName};
+
+/**
+ *
+ * $!{table.comment} 前端控制器
+ *
+ *
+ * @author ${author}
+ * @createTime ${date}
+ */
+#if(${restControllerStyle})
+@RestController
+#else
+@Controller
+#end
+@RequestMapping("/api/#if(${controllerMappingHyphenStyle})${controllerMappingHyphen}#else${table.entityPath}#end")
+#if(${kotlin})
+class ${table.controllerName}#if(${superControllerClass}) : ${superControllerClass}()#end
+
+#else
+#if(${superControllerClass})
+public class ${table.controllerName} extends ${superControllerClass} {
+#else
+public class ${table.controllerName} {
+#end
+#set($serviceName = ${table.serviceImplName})
+#set($serviceFieldName = $serviceName.substring(0, 1).toLowerCase() + $serviceName.substring(1))
+
+  /**
+   * $!{table.comment} 服务
+   */
+  private final ${table.serviceImplName} ${serviceFieldName};
+
+  public ${table.controllerName}(${table.serviceImplName} ${serviceFieldName}) {
+    this.${serviceFieldName} = ${serviceFieldName};
+  }
+
+
+
+
+
+}
+
+#end

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.agent.mapper.AgentMapper">
+  <select id="getAgentUpgradeVO" resultType="com.dbappsecurity.aas.module.agent.entity.AgentUpgradePageVO">
+    SELECT
+      SUM(CASE WHEN agent_upgrade_state
+        IN('upgradeStarted','upgradeInProgress')
+                 THEN 1 ELSE 0 END) AS agentUpgradeInProgressCount,
+      SUM(CASE WHEN agent_upgrade_state
+        IN('upgradeSuccess')
+                 THEN 1 ELSE 0 END) AS agentUpgradeSuccessCount,
+      SUM(CASE WHEN agent_upgrade_state
+        IN('upgradeFailed','upgradeTimedOut','upgradeInvalid')
+                 THEN 1 ELSE 0 END) AS agentUpgradeFailedCount,
+      SUM(CASE WHEN agent_upgrade_state
+        IN('rollbackStarted','rollbackInProgress')
+                 THEN 1 ELSE 0 END) AS agentRollbackInProgressCount,
+      SUM(CASE WHEN agent_upgrade_state
+        IN('rollbackSuccess')
+                 THEN 1 ELSE 0 END) AS agentRollbackSuccessCount,
+      SUM(CASE WHEN agent_upgrade_state
+        IN('rollbackTimedOut','rollbackFailed','rollbackInvalid')
+                 THEN 1 ELSE 0 END) AS agentRollbackFailedCount
+    FROM t_agent
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(dto.agentId)">
+        AND
+        <foreach collection="dto.agentId" open="agent_id IN (" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(dto.agentUpgradeState)">
+        AND
+        <foreach collection="dto.agentUpgradeState" open="agent_upgrade_state IN (" item="i" separator="," close=")">
+          #{i.stateName}
+        </foreach>
+      </if>
+    </where>
+  </select>
+</mapper>

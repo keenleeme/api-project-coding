@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.agent.mapper.AgentMetricMapper">
+  <select id="findAgentLatestMetricList"
+          resultType="com.dbappsecurity.aas.module.agent.entity.AgentMetricVO">
+    SELECT
+      t1.agent_id AS agentId,
+      t1.agent_cpu_usage::TEXT AS agentCPUUsageValue,
+      t1.agent_mem_usage::TEXT AS agentMemUsageValue,
+      t1.agent_drop_packets::TEXT AS agentDropPacketsValue,
+      t1.agent_sys_cpu_usage::TEXT AS agentSysCPUUsageValue,
+      t1.agent_sys_mem_usage::TEXT AS agentSysMemUsageValue,
+      t1.agent_read_io::TEXT AS agentReadIOValue,
+      t1.agent_write_io::TEXT AS agentWriteIOValue,
+      t1.agent_sys_read_io::TEXT AS agentSysReadIOValue,
+      t1.agent_sys_write_io::TEXT AS agentSysWriteIOValue,
+      t1.agent_flow::TEXT AS agentFlowValue,
+      t1.agent_ip AS agentIp
+    FROM agent_metric t1
+    JOIN (
+      SELECT agent_metric_time,agent_id
+      FROM agent_metric
+      <where>
+        <if test="latestSampleTime">
+          AND agent_metric_time = #{latestSampleTime}
+        </if>
+        <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(agentIds)">
+          AND
+          <foreach collection="agentIds" open="agent_id IN (" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </if>
+      </where>
+    GROUP BY agent_id,agent_metric_time ORDER BY agent_id,agent_metric_time DESC LIMIT 1 BY agent_id
+    )t2 ON t2.agent_id = t1.agent_id AND t2.agent_metric_time = t1.agent_metric_time
+  </select>
+
+  <select id="getAgentPerformanceMetricList" resultType="com.dbappsecurity.aas.module.agent.entity.AgentMetric">
+    SELECT
+        <foreach collection="agentMetricQueryDTO.agentMetricName" item="agentMetricNameEnum" separator="," close=",">
+          ${agentMetricNameEnum.columnName}
+        </foreach>
+        agent_metric_time
+    FROM agent_metric
+    <where>
+      <foreach collection="agentMetricQueryDTO.agentId" open="AND agent_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="agentMetricQueryDTO.startTime">
+        AND agent_metric_time > #{agentMetricQueryDTO.startTime}
+      </if>
+      <if test="agentMetricQueryDTO.endTime">
+        AND agent_metric_time &lt;= #{agentMetricQueryDTO.endTime}
+      </if>
+    </where>
+    ORDER BY agent_metric_time ASC
+  </select>
+
+  <select id="getAgentMetricMaxAndAvgTrendVOList"
+          resultType="com.dbappsecurity.aas.module.agent.entity.AgentMetricMaxAndAvgTrendVO">
+    SELECT
+      toUnixTimestamp(t2.time)*1000 AS agentMetricTime,
+      t2.*
+    FROM (
+           SELECT
+              toStartOfInterval(fromUnixTimestamp64Micro(agent_metric_time*1000),${agentMetricQueryDTO.interval}) AS time
+              <foreach collection="agentMetricQueryDTO.agentMetricName" open="," item="i" separator=",">
+                max(${i.columnName}) AS ${i.columnName}_max,
+                avg(${i.columnName}) AS ${i.columnName}_avg
+              </foreach>
+           FROM agent_metric
+            <where>
+              <foreach collection="agentMetricQueryDTO.agentId" open="AND agent_id IN(" item="i" separator="," close=")">
+                #{i}
+              </foreach>
+              <if test="agentMetricQueryDTO.startTime">
+                AND agent_metric_time > #{agentMetricQueryDTO.startTime}
+              </if>
+              <if test="agentMetricQueryDTO.endTime">
+                AND agent_metric_time &lt;= #{agentMetricQueryDTO.endTime}
+              </if>
+            </where>
+           GROUP BY time
+           ORDER BY time WITH FILL STEP (${agentMetricQueryDTO.interval})
+         ) t2
+  </select>
+</mapper>

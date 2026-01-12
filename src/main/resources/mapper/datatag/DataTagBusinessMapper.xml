@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.datatag.mapper.DataTagBusinessMapper">
+
+  <select id="findDataTagBusinessList" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagBusinessVO">
+    SELECT
+      data_tag_business_id,
+      data_tag_business_name,
+      data_tag_business_desc,
+      data_tag_business_status,
+      CASE data_tag_business_status
+        WHEN 'enable' THEN '启用'
+        WHEN 'disable' THEN '停用'
+      END AS dataTagBusinessStatusName,
+      data_tag_business_source,
+      CASE data_tag_business_source
+        WHEN 'system' THEN '系统内置'
+        WHEN 'user' THEN '用户添加'
+      END AS dataTagBusinessSourceName
+    FROM t_data_tag_business t1
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dataTagBusinessName)">
+        AND t1.data_tag_business_name LIKE CONCAT('%', #{query.dataTagBusinessName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dataTagBusinessDesc)">
+        AND t1.data_tag_business_desc LIKE CONCAT('%', #{query.dataTagBusinessDesc}::TEXT, '%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dataTagBusinessStatus,',')"
+        open="AND t1.data_tag_business_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dataTagBusinessSource,',')"
+        open="AND t1.data_tag_business_source IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    ORDER BY create_time DESC
+  </select>
+</mapper>

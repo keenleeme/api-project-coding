@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResAccountAccessApiReportQueryMapper">
+
+  <sql id="queryCondition">
+    and notEmpty(login_user)
+    <if test="query.startTime">
+      and event_time >= #{query.startTime}
+    </if>
+    <if test="query.endTime">
+      and event_time &lt;= #{query.endTime}
+    </if>
+    <if test="@cn.hutool.core.collection.CollUtil@isNotEmpty(query.accountList)">
+      AND (login_user, dip, dport) IN
+      <foreach collection="query.accountList" item="item" open="((" separator="),(" close="))">
+        #{item.accountValue}, #{item.appIp}, #{item.appPort}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiId)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="api_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+  </sql>
+
+  <select id="findResAccountAccessApiNum" resultType="com.dbappsecurity.aas.module.report.query.entity.ResAccountAccessApiVO">
+    SELECT
+      api_id apiId,
+      api_path apiPath,
+      http_method apiMethod,
+      login_user accountValue,
+      javaHash(concat(api_id::TEXT, '_', login_user))::UInt64 accountAccessApiId,
+      count() accountAccessApiTimes
+    from log_audit_agg
+    <where>
+      <include refid="queryCondition" />
+    </where>
+    group by login_user, api_id, api_path, http_method
+  </select>
+
+</mapper>

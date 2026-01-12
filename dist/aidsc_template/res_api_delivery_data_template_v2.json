@@ -1,0 +1,15 @@
+{
+  "apiId": ${api_id},
+  "apiMethod":"${api_method}",
+  "apiName":"${api_name}",
+  "apiPath":"${api_path}",
+  "appId":${app_id},
+  "appDomain":"${app_domain}",
+  "appName":"${app_name}",
+  "discoverTime":"${discover_time}",
+  "reqDataTagName":"${req_data_tag_name}",
+  "rspDataTagName":"${rsp_data_tag_name}",
+  "isMergedApi":${is_merged_api},
+  "dataSource":"API监测平台",
+  "version":"${version}"
+}

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.dict.person.mapper.DictPersonMapper">
+  <select id="findDictPersonPage"
+    resultType="com.dbappsecurity.aas.module.dict.person.entity.DictPersonVO">
+    SELECT
+      t1.person_id,
+      t1.person_name,
+      t1.person_account,
+      t1.person_ip,
+      t1.person_comment,
+      STRING_AGG(t3.department_id::TEXT, ',') AS department_path,
+      STRING_AGG(t3.department_id::TEXT, ',') AS department_id,
+      STRING_AGG(t3.department_name, ',') AS department_name
+    FROM t_dict_person t1
+    LEFT JOIN t_person_department_relation t2 ON t2.person_id = t1.person_id
+    LEFT JOIN t_dict_department t3 ON t3.department_id = t2.department_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.personIdList)">
+        <foreach collection="query.personIdList"
+          open="AND t1.person_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.personId,',',0, true, true)"
+        open="AND t1.person_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.departmentId,',',0, true, true)"
+        open="AND t3.department_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.personName)">
+        AND t1.person_name LIKE CONCAT('%',#{query.personName}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.personAccount)">
+        AND t1.person_account LIKE CONCAT('%',#{query.personAccount}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.personIp)">
+        AND t1.person_ip LIKE CONCAT('%',#{query.personIp}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.personComment)">
+        AND t1.person_comment LIKE CONCAT('%',#{query.personComment}::TEXT,'%')
+      </if>
+    </where>
+    GROUP BY t1.person_id
+  </select>
+
+  <select id="findMaxUpdateTime" resultType="java.time.LocalDateTime">
+    SELECT max(update_time)
+    FROM t_dict_person
+  </select>
+</mapper>

@@ -1,0 +1,781 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.behavior.mapper.RiskBehaviorMapper">
+
+  <sql id="riskBehaviorPageQueryCondition">
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      AND t7.api_path LIKE CONCAT('%',#{query.apiPath}::TEXT,'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+      AND t4.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0,true,true)"
+      open="AND t4.app_status IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorName,',',0,true,true)"
+      open="AND t1.policy_behavior_name IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorId,',',0,true,true)"
+      open="AND t1.policy_behavior_id IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskBehaviorId,',',0,true,true)"
+      open="AND t1.risk_behavior_id IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskBehaviorBodyIp,',',0,true,true)"
+      open="AND t1.risk_behavior_body_info ->> 'ip' IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.accountName)">
+      AND t1.risk_behavior_body_info->>'accountName' = ANY(CONCAT('{', #{query.accountName}::TEXT,'}')::TEXT[])
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorReqDataTagNameAnd)">
+      AND string_to_array(t1.risk_behavior_req_data_tag_name,',') @>  string_to_array(#{query.riskBehaviorReqDataTagNameAnd}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorRspDataTagNameAnd)">
+      AND string_to_array(t1.risk_behavior_rsp_data_tag_name,',') @>  string_to_array(#{query.riskBehaviorRspDataTagNameAnd}::TEXT,',')
+    </if>
+
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorReqDataTagName)">
+      AND string_to_array(t1.risk_behavior_req_data_tag_name,',') &amp;&amp;
+      string_to_array(#{query.riskBehaviorReqDataTagName}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorRspDataTagName)">
+      AND string_to_array(t1.risk_behavior_rsp_data_tag_name,',') &amp;&amp;
+      string_to_array(#{query.riskBehaviorRspDataTagName}::TEXT,',')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskBehaviorHandleStatus,',',0,true,true)"
+      open="AND t1.risk_behavior_curr_handle_status IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorLevel,',',0,true,true)"
+      open="AND t1.policy_behavior_level IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.aiInterpretationAnalysisConclusion,',',0, true, true)"
+      open="AND t1.ai_interpretation_analysis_conclusion IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="query.noQueryExcluded == 1">
+      AND t1.risk_behavior_curr_handle_status != 'excluded'
+    </if>
+    <if test="query.discoverStartTime">
+      AND t1.discover_time >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time &lt;= #{query.discoverEndTime}
+    </if>
+    <if test="query.lastActiveStartTime">
+      AND t1.last_active_time >= #{query.lastActiveStartTime}
+    </if>
+    <if test="query.lastActiveEndTime">
+      AND t1.last_active_time &lt;= #{query.lastActiveEndTime}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyBehaviorRiskType)">
+      AND string_to_array(t5.policy_behavior_risk_type,',') &amp;&amp; string_to_array(#{query.policyBehaviorRiskType}::TEXT,',')
+    </if>
+  </sql>
+
+  <sql id="reportQueryCondition">
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      AND t1.api_path LIKE CONCAT('%',#{query.apiPath}::TEXT,'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+      AND t1.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0,true,true)"
+             open="AND t1.app_status IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorName,',',0,true,true)"
+             open="AND t1.policy_behavior_name IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorId,',',0,true,true)"
+             open="AND t1.policy_behavior_id IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskBehaviorId,',',0,true,true)"
+             open="AND t1.risk_behavior_id IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskBehaviorBodyIp,',',0,true,true)"
+             open="AND t1.risk_behavior_body_ip IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.accountName)">
+      AND has(splitByChar(',', #{query.accountName}::TEXT), t1.risk_behavior_body_account_name)
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorReqDataTagNameAnd)">
+      AND hasAll(t1.risk_behavior_req_data_tag_name_arr, splitByChar(',', #{query.riskBehaviorReqDataTagNameAnd}::TEXT))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorRspDataTagNameAnd)">
+      AND hasAll(t1.risk_behavior_rsp_data_tag_name, splitByChar(',', #{query.riskBehaviorRspDataTagNameAnd}::TEXT))
+    </if>
+
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorReqDataTagName)">
+      AND length(arrayIntersect(t1.risk_behavior_req_data_tag_name_arr, splitByChar(',', #{query.riskBehaviorReqDataTagName}::TEXT))) > 0
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorRspDataTagName)">
+      AND length(arrayIntersect(t1.risk_behavior_rsp_data_tag_name_arr, splitByChar(',', #{query.riskBehaviorRspDataTagName}::TEXT))) > 0
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.riskBehaviorHandleStatus,',',0,true,true)"
+             open="AND t1.risk_behavior_curr_handle_status IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorLevel,',',0,true,true)"
+             open="AND t1.policy_behavior_level IN(" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.aiInterpretationAnalysisConclusion,',',0, true, true)"
+             open="AND t1.ai_interpretation_analysis_conclusion IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="query.noQueryExcluded == 1">
+      AND t1.risk_behavior_curr_handle_status != 'excluded'
+    </if>
+    <if test="query.discoverStartTime">
+      AND t1.discover_time_fmt >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time_fmt &lt;= #{query.discoverEndTime}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyBehaviorRiskType)">
+      AND hasAny(splitByChar(',', coalesce(t1.policy_behavior_risk_type, '')), splitByChar(',', #{query.policyBehaviorRiskType}::TEXT))
+    </if>
+  </sql>
+
+  <select id="findRiskBehaviorPage"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorVO">
+    SELECT
+    t1.risk_behavior_id,
+    t1.alarm_id
+    <if test="!query.relatedQuery">
+      ,t1.policy_behavior_id,
+      t1.risk_behavior_body_info,
+      t1.risk_behavior_body_class,
+      t1.risk_behavior_hit_num,
+      t1.risk_behavior_data_tag_num,
+      t1.risk_behavior_req_data_tag_name,
+      t1.risk_behavior_rsp_data_tag_name,
+      t1.risk_behavior_sip_region_name,
+      t1.risk_behavior_curr_handle_status,
+      t1.risk_behavior_curr_handle_comment,
+      t1.risk_behavior_curr_handle_user_id,
+      t1.risk_behavior_curr_handle_time,
+      t1.discover_time,
+      t1.last_active_time,
+      t1.policy_behavior_name,
+      t1.policy_behavior_level,
+      t1.is_no_more_alarm,
+      t5.policy_behavior_risk_type
+    </if>
+    <if test="!query.substepQuery || query.relatedQuery">
+      ,string_agg(DISTINCT concat(t4.app_status, '|',t4.app_name_view,'|',t4.app_domain), ',') appInfo,
+      ai_interpretation_analysis_conclusion,
+      ai_interpretation_analysis_reason,
+      ai_interpretation_other_risk,
+      ai_interpretation_other_risk_reason,
+      ai_interpretation_audit_id
+    </if>
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    LEFT JOIN t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+<!--      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">-->
+<!--        #{i}-->
+<!--      </foreach>-->
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    group by t1.risk_behavior_id,t5.policy_behavior_risk_type
+  </select>
+
+  <select id="riskBehaviorAccountDistribution"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAccountDistributionVO">
+    SELECT
+    t1.risk_behavior_body_account_name AS riskBehaviorAccountName,
+    t1.risk_behavior_body_account_name AS accountId,
+    count(DISTINCT t1.risk_behavior_id) AS riskBehaviorAccountNum
+    FROM report_risk_behavior_distribution t1
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'behavior'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_behavior_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_behavior_body_class = 'account'
+      AND t1.risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="reportQueryCondition"/>
+    </where>
+    GROUP BY riskBehaviorAccountName, accountId
+    ORDER BY riskBehaviorAccountNum DESC
+    LIMIT 5
+  </select>
+
+  <select id="riskBehaviorIpDistribution"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorIpDistributionVO">
+    SELECT
+    DISTINCT t1.risk_behavior_body_ip AS riskBehaviorIpName,
+    count(DISTINCT t1.risk_behavior_id) AS riskBehaviorIpNum
+    FROM report_risk_behavior_distribution t1
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'behavior'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_behavior_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_behavior_body_class = 'ip'
+      AND t1.risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="reportQueryCondition"/>
+    </where>
+    GROUP BY riskBehaviorIpName
+    ORDER BY riskBehaviorIpNum DESC
+    LIMIT 5
+  </select>
+
+  <select id="riskBehaviorLevelDistribution"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorLevelDistributionVO">
+    SELECT t1.policy_behavior_level AS policyBehaviorLevelName,
+    t1.policy_behavior_level AS policyBehaviorLevel,
+    count(DISTINCT t1.risk_behavior_id) AS policyBehaviorLevelNum
+    FROM report_risk_behavior_distribution t1
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'behavior'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_behavior_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="reportQueryCondition"/>
+    </where>
+    GROUP BY policyBehaviorLevelName, policyBehaviorLevel
+    ORDER BY policyBehaviorLevel DESC
+  </select>
+
+  <select id="riskBehaviorPolicyDistribution"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorPolicyDistributionVO">
+    SELECT
+    t1.policy_behavior_id AS policyBehaviorId,
+    t1.policy_behavior_name AS policyBehaviorName,
+    count(DISTINCT t1.risk_behavior_id) AS policyBehaviorNum
+    FROM report_risk_behavior_distribution t1
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'behavior'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_behavior_id = t2.risk_id
+    </if>
+    <where>
+      t1.risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="reportQueryCondition"/>
+    </where>
+    GROUP BY policyBehaviorId, policyBehaviorName
+    ORDER BY policyBehaviorNum DESC
+  </select>
+
+  <select id="riskBehaviorLevelGroup"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorLevelDistributionVO">
+    SELECT t1.policy_behavior_level AS policyBehaviorLevelName,
+    t1.policy_behavior_level AS policyBehaviorLevel,
+    count(DISTINCT t1.risk_behavior_id) AS policyBehaviorLevelNum
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    LEFT JOIN t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    GROUP BY policyBehaviorLevelName, policyBehaviorLevel
+    ORDER BY policyBehaviorLevel DESC
+  </select>
+
+  <select id="riskBehaviorHandleStatusGroup"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorHandleStatusDistributionVO">
+    SELECT
+      t1.risk_behavior_curr_handle_status AS riskBehaviorHandleStatus,
+      t1.risk_behavior_curr_handle_status AS riskBehaviorHandleStatusName,
+      count(DISTINCT t1.risk_behavior_id) AS riskBehaviorHandleNum
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    LEFT JOIN t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    GROUP BY riskBehaviorHandleStatus
+    ORDER BY riskBehaviorHandleNum DESC
+  </select>
+
+  <select id="riskBehaviorPolicyGroup"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorPolicyDistributionVO">
+    SELECT t1.policy_behavior_id AS policyBehaviorId,
+    t1.policy_behavior_name AS policyBehaviorName,
+    count(DISTINCT t1.risk_behavior_id) AS policyBehaviorNum
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    LEFT JOIN t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    GROUP BY policyBehaviorId, policyBehaviorName
+    ORDER BY policyBehaviorNum DESC
+  </select>
+
+  <select id="findRiskBehaviorIpSelect" resultType="java.lang.String">
+    SELECT
+    DISTINCT t1.risk_behavior_body_info ->> 'ip'
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      AND t1.risk_behavior_body_class = 'ip'
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <!--不应该包含账号主体信息查询条件-->
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+  </select>
+
+  <select id="findRiskBehaviorAccountSelect"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAccountSelectVO">
+    SELECT
+      DISTINCT t1.risk_behavior_body_info ->> 'accountName' AS accountName
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      AND t1.risk_behavior_body_class = 'account'
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <!--不应该包含IP主体信息查询条件-->
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+  </select>
+
+  <select id="riskBehaviorTrend"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT EXTRACT(EPOCH FROM to_timestamp(COALESCE(ta.trendTime,tb.trendTime),#{timeFormatSql}))-8*60*60 AS trendTime,
+           COALESCE(ta.trendValue, 0) AS trendValue
+    FROM (
+           SELECT to_char(t1.last_active_time,#{timeFormatSql}) AS trendTime,count(*) AS trendValue
+           FROM t_risk_behavior t1
+           <where>
+             AND t1.risk_behavior_curr_handle_status != 'excluded'
+            <if test="startTime != null">
+              AND t1.last_active_time >= #{startTime}
+            </if>
+           <if test="endTime != null">
+             AND t1.last_active_time &lt;= #{endTime}
+           </if>
+           </where>
+           GROUP BY trendTime ORDER BY trendTime) ta
+           FULL JOIN(
+      SELECT to_char(b, #{timeFormatSql}) AS trendTime FROM
+        generate_series(to_timestamp(#{startTime}::TEXT,#{timeFormatSql}),to_timestamp(#{endTime}::TEXT,#{timeFormatSql}),#{intervalSql}) AS b
+      GROUP BY trendTime ORDER BY trendTime)tb ON ta.trendTime = tb.trendTime
+  </select>
+
+  <select id="findRiskBehaviorIdList" resultType="com.dbappsecurity.aas.module.system.filterRule.entity.RiskBehaviorIdBO">
+    SELECT
+      risk_behavior_id riskBehaviorId,
+      alarm_id alarmId
+    from t_risk_behavior
+  </select>
+
+  <select id="findResBehaviorFilterBodyInfo" resultType="com.dbappsecurity.aas.module.system.filterRule.entity.FilterBodyInfoBO">
+    SELECT
+      t2.alarm_id elementId,
+      t2.sip,
+      t2.dip,
+      t2.req_domain "domain",
+      t2.req_url url,
+      t2.http_method httpMethod,
+      t2.rsp_code rspCode
+    FROM log_alarm t2
+    where t2.alarm_id IN (SELECT alarm_id from pg.t_risk_behavior)
+  </select>
+
+  <select id="findResBehaviorRelatedAuditIds" resultType="com.dbappsecurity.aas.module.system.filterRule.entity.FilterBodyInfoBO">
+    SELECT
+      t2.risk_behavior_id elementId,
+      t1.audit_id_all::TEXT auditIds
+    FROM
+      log_alarm t1
+    RIGHT JOIN pg.t_risk_behavior t2 ON t1.alarm_id::TEXT = t2.alarm_id::TEXT
+  </select>
+
+  <select id="findFilterBodyInfoByAuditIds" resultType="com.dbappsecurity.aas.module.system.filterRule.entity.FilterBodyInfoBO">
+    SELECT
+      audit_id elementId,
+      sip,
+      dip,
+      req_domain "domain",
+      req_url url,
+      http_method httpMethod,
+      rsp_code rspCode
+    FROM log_audit
+    where audit_id IN
+    <foreach collection="auditIds" open="(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+  </select>
+
+  <select id="findRiskBehaviorReqDataTagNameSelect"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorDataTagNameSelectVO">
+    SELECT
+    dtn.dataTagName,
+    dtn.dataTagName dataTagNameValue
+    FROM
+    (SELECT
+    DISTINCT(regexp_split_to_table(t1.risk_behavior_req_data_tag_name, ',')) dataTagName
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      t1.risk_behavior_req_data_tag_name IS NOT NULL AND t1.risk_behavior_req_data_tag_name != ''
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    GROUP BY dataTagName) AS dtn
+  </select>
+
+  <select id="findRiskBehaviorRspDataTagNameSelect"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorDataTagNameSelectVO">
+    SELECT
+    dtn.dataTagName,
+    dtn.dataTagName dataTagNameValue
+    FROM
+    (SELECT
+    DISTINCT(regexp_split_to_table(t1.risk_behavior_rsp_data_tag_name, ',')) dataTagName
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      t1.risk_behavior_rsp_data_tag_name IS NOT NULL AND t1.risk_behavior_rsp_data_tag_name != ''
+      <foreach collection="query.authAppIdList" open="AND t4.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    GROUP BY dataTagName) AS dtn
+  </select>
+
+  <select id="findRiskBehaviorPolicyInfo" resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorPolicyInfoVO">
+    SELECT
+      policy_behavior_id,
+      policy_behavior_name
+    FROM
+      t_risk_behavior
+    WHERE
+      policy_behavior_id IN
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(policyBehaviorId,',',0, true, true)" item="i" open="(" separator="," close=")">
+      #{i}
+    </foreach>
+      AND risk_behavior_id = #{riskBehaviorId}
+    GROUP BY
+      policy_behavior_id,
+      policy_behavior_name
+  </select>
+
+  <select id="findRiskBehaviorAppIpPortRelation" resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAppIpPortRelation">
+    SELECT
+      t3.dip, t3.dport
+    FROM log_audit t3
+    WHERE audit_id IN
+          (SELECT
+             arrayJoin(flatten(groupArray(t2.audit_id_all)))
+           FROM log_alarm t2
+           WHERE alarm_id IN (SELECT alarm_id FROM pg.t_risk_behavior t1 WHERE t1.risk_behavior_id = #{riskBehaviorId}))
+    GROUP BY t3.dip, t3.dport
+  </select>
+
+  <select id="findRiskBehaviorAccessAppNameSelect" resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAccessAppInfoSelectVO">
+    SELECT
+    t4.app_name_view AS appName,
+    count(DISTINCT t1.risk_behavior_id) appNameNum
+    from t_risk_behavior t1
+    join t_risk_behavior_ip_port_relation t2 on t2.risk_behavior_id = t1.risk_behavior_id
+    join t_res_app t4 on t4.app_id = t2.app_id
+    <foreach collection="query.authAppIdList" open=" AND t4.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    group by appName
+    order by appNameNum DESC
+  </select>
+
+  <select id="findRiskBehaviorAccessAppStatusSelect" resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAccessAppInfoSelectVO">
+    SELECT
+      t4.app_status appStatus,
+      COUNT(DISTINCT t1.risk_behavior_id) appStatusNum
+    FROM t_risk_behavior t1
+    join t_risk_behavior_ip_port_relation t2 on t2.risk_behavior_id = t1.risk_behavior_id
+    join t_res_app t4 on t4.app_id = t2.app_id
+    JOIN t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+    <foreach collection="query.authAppIdList" open=" AND t4.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      <include refid="riskBehaviorPageQueryCondition"/>
+    </where>
+    GROUP BY t4.app_status
+    ORDER BY appStatusNum DESC
+  </select>
+
+  <select id="findConfirmedNumGroupByAppIdList"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorConfirmedNumRecord">
+    SELECT
+      t2.app_id AS app_id,
+      count(*) AS deleted
+    FROM t_risk_behavior t1
+    JOIN t_risk_behavior_ip_port_relation t2 ON t2.risk_behavior_id = t1.risk_behavior_id
+    WHERE t1.risk_behavior_curr_handle_status = 'confirmed'
+    GROUP BY t2.app_id
+  </select>
+
+  <select id="findRiskBehaviorAppDistributionList" resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAppDistributionVO">
+    SELECT
+    t1.app_id riskBehaviorAppId,
+    t1.app_name_view AS riskBehaviorAppName,
+    t1.app_status riskBehaviorAppStatus,
+    array_agg(DISTINCT t1.dip_port) dipPort
+    FROM report_risk_behavior_distribution t1
+    <if test="query.lastActiveStartTime || query.lastActiveEndTime">
+      JOIN (SELECT
+      DISTINCT risk_id
+      FROM log_alarm
+      WHERE policy_class = 'behavior'
+      <if test="query.lastActiveStartTime">
+        AND event_time_fmt >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND event_time_fmt &lt;= #{query.lastActiveEndTime}
+      </if>
+      ) t2 ON t1.risk_behavior_id = t2.risk_id
+    </if>
+    <where>
+      <foreach collection="query.authAppIdList" open=" AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <include refid="reportQueryCondition"/>
+    </where>
+    GROUP BY riskBehaviorAppId, riskBehaviorAppName, riskBehaviorAppStatus
+  </select>
+
+  <select id="findRiskBehaviorIdListByRelationship" resultType="string">
+    select
+      risk_behavior_id
+    from t_risk_behavior
+    where risk_behavior_id not in
+    (select risk_behavior_id from t_risk_behavior_res_api_relation GROUP BY risk_behavior_id)
+  </select>
+
+  <select id="findRiskBehaviorApiInfoList" resultType="com.dbappsecurity.aas.module.audit.log.entity.AuditLogRiskBehaviorApiInfo">
+    select
+      t2.api_id,
+      t2.api_path,
+      t2.api_method,
+      t3.app_name_view AS appName,
+      t3.app_status,
+      t3.app_domain
+    from t_risk_behavior_res_api_relation t1
+    join t_res_api t2 on t1.api_id = t2.api_id
+    join t_res_app t3 on t2.app_id = t3.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorId)">
+        and t1.risk_behavior_id = #{query.riskBehaviorId}
+      </if>
+      <if test="query.lastActiveStartTime">
+        AND t2.last_active_time >= #{query.lastActiveStartTime}
+      </if>
+      <if test="query.lastActiveEndTime">
+        AND t2.last_active_time &lt;= #{query.lastActiveEndTime}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appId)">
+        and t3.app_id = #{query.appId}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        and t3.app_name_view = #{query.appName}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appStatus)">
+        and t3.app_status = #{query.appStatus}
+      </if>
+    </where>
+  </select>
+
+  <select id="getRiskBehaviorPolicyTypeAggregation"
+          resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskBehaviorPolicyTypeAggregationVO">
+    select t.policy_behavior_risk_type,
+    count(1) policyTypeNum
+    from (select unnest(string_to_array(t5.policy_behavior_risk_type,',')) policy_behavior_risk_type
+    FROM t_risk_behavior t1
+    LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    LEFT JOIN t_res_app t4 ON t2.app_id = t4.app_id
+    LEFT JOIN t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiPath)">
+      LEFT JOIN t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+      LEFT JOIN t_res_api t7 ON t7.api_id = t6.api_id
+    </if>
+    <where>
+      <include refid="riskBehaviorPageQueryCondition"/>
+      AND t5.policy_behavior_risk_type is not null and btrim(t5.policy_behavior_risk_type) != ''
+    </where>
+    group by t1.risk_behavior_id,t5.policy_behavior_risk_type
+    ) t
+    group by t.policy_behavior_risk_type
+    order by policyTypeNum desc
+  </select>
+
+  <select id="getRiskBehaviorStatisticsAggResultByHourStreaming" fetchSize="5000" resultSetType="FORWARD_ONLY"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehavior">
+    SELECT
+      t1.risk_behavior_id,
+      t1.alarm_id,
+      t1.last_active_time,
+      t1.policy_behavior_level,
+      t1.policy_behavior_name,
+      t1.sip_region_name,
+      t1.risk_behavior_hit_num + t2.risk_behavior_hit_num AS risk_behavior_hit_num,
+      t1.risk_behavior_data_tag_num + t2.risk_behavior_data_tag_num AS risk_behavior_data_tag_num,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x),arrayDistinct(arrayConcat(splitByChar(',',t2.risk_behavior_req_data_tag_name),t1.risk_behavior_req_data_tag_name))),',') AS risk_behavior_req_data_tag_name,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x),arrayDistinct(arrayConcat(splitByChar(',',t2.risk_behavior_rsp_data_tag_name),t1.risk_behavior_req_data_tag_name))),',') AS risk_behavior_rsp_data_tag_name,
+      t1.create_time
+    FROM t_risk_behavior_hourly_statistics t1 FINAL
+           JOIN t_risk_behavior AS t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+    WHERE t1.statistic_hour = toStartOfHour(now() - INTERVAL 1 HOUR)
+  </select>
+
+  <select id="findRiskBehaviorMergeColumn"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehavior">
+    SELECT
+    min(risk_behavior_id) AS risk_behavior_id,
+    string_agg(risk_behavior_id::text,',') AS risk_behavior_id_all,
+    policy_behavior_id,
+    policy_behavior_name,
+    max(policy_behavior_level) AS policy_behavior_level,
+    max(alarm_id) AS alarm_id,
+    sum(risk_behavior_hit_num) AS risk_behavior_hit_num,
+    sum(risk_behavior_data_tag_num) AS risk_behavior_data_tag_num,
+    string_agg(risk_behavior_req_data_tag_name,',') AS risk_behavior_req_data_tag_name,
+    string_agg(risk_behavior_rsp_data_tag_name,',') AS risk_behavior_rsp_data_tag_name,
+    min(discover_time) AS discover_time,
+    max(last_active_time) AS last_active_time
+    FROM t_risk_behavior
+    <where>
+      AND risk_behavior_body_class = 'api'
+      <foreach collection="apiIds"
+               open="AND risk_behavior_body_info->>'apiId' IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY policy_behavior_id,policy_behavior_name;
+  </select>
+
+</mapper>

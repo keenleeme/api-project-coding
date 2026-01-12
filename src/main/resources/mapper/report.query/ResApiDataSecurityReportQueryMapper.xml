@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResApiDataSecurityReportQueryMapper">
+
+  <select id="findActiveAppNum" resultType="long">
+    SELECT countDistinct(app_id)
+    FROM report_active_asset
+    <where>
+      <if test="startTime">
+        AND event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND event_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findActiveApiNum" resultType="long">
+    SELECT countDistinct(api_id)
+    FROM report_active_asset
+    <where>
+      is_api_audit = 1
+      <if test="startTime">
+        AND event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND event_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findActiveAccountNum" resultType="long">
+    SELECT countDistinct(app_id, login_user)
+    FROM report_active_asset
+    <where>
+      <if test="startTime">
+        AND event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND event_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findActiveFragilityRiskNum" resultType="long">
+    SELECT sum(t1.risk_num)
+    FROM report_active_risk t1
+    join t_risk_fragility t2 on t1.risk_id = t2.risk_fragility_id
+    WHERE t1.policy_class = 'fragility'
+    AND t2.risk_fragility_curr_handle_status != 'excluded'
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+    <foreach collection="authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+  </select>
+
+  <select id="findActiveRiskFragilityLevelList" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    t1.alarm_level AS riskPolicyLevelName,
+    sum(t1.risk_num) AS riskPolicyNum
+    FROM report_active_risk t1
+    join t_risk_fragility t2 on t1.risk_id = t2.risk_fragility_id
+    WHERE t1.policy_class = 'fragility'
+    AND t2.risk_fragility_curr_handle_status != 'excluded'
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+    <foreach collection="authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    GROUP BY riskPolicyLevelName
+    ORDER BY riskPolicyLevelName DESC
+  </select>
+
+  <select id="findActiveBehaviorRiskNum" resultType="long">
+    SELECT sum(t1.risk_num)
+    FROM report_active_risk t1
+    join t_risk_behavior t2 on t1.risk_id = t2.risk_behavior_id
+    WHERE t1.policy_class = 'behavior'
+    AND t2.risk_behavior_curr_handle_status != 'excluded'
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+    <foreach collection="authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+  </select>
+
+  <select id="findActiveRiskBehaviorLevelList" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    t1.alarm_level AS riskPolicyLevelName,
+    sum(t1.risk_num) AS riskPolicyNum
+    FROM report_active_risk t1
+    join t_risk_behavior t2 on t1.risk_id = t2.risk_behavior_id
+    WHERE t1.policy_class = 'behavior'
+    AND t2.risk_behavior_curr_handle_status != 'excluded'
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+    <foreach collection="authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    GROUP BY riskPolicyLevelName
+    ORDER BY riskPolicyLevelName DESC
+  </select>
+
+  <select id="findFragilityRiskNum" resultType="long">
+    SELECT
+    sum(risk_policy_num) fragilityRiskNum
+    FROM report_risk_fragility
+    <where>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findBehaviorRiskNum" resultType="long">
+    SELECT
+    sum(risk_policy_num) behaviorRiskNum
+    FROM report_risk_behavior
+    <where>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findResApiVisitNumTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+      trendTimeDateTime64,
+      toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+      trendValue
+    FROM (
+      SELECT
+      toStartOfInterval(trend_time_fmt, ${intervalXUnit}) AS trendTimeDateTime64,
+      sum(trend_value) AS trendValue
+      FROM report_visit_num_trend FINAL
+      <where>
+        is_api_audit = 1
+        <if test="startTime">
+          AND trend_time >= #{startTime}
+        </if>
+        <if test="endTime">
+          AND trend_time &lt;= #{endTime}
+        </if>
+        <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdQueryConditionList)">
+          <foreach collection="authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+            <foreach collection="i.appIds" item="iii" open="app_id IN(" separator="," close=")">
+              #{iii}
+            </foreach>
+          </foreach>
+        </if>
+      </where>
+      GROUP BY trendTimeDateTime64
+    ) ORDER BY trendTimeDateTime64 WITH FILL STEP (${intervalXUnit})
+  </select>
+
+  <select id="findResApiSensitiveDataAnalysis" resultType="com.dbappsecurity.aas.module.report.query.entity.DataTagNameVO">
+    SELECT
+    data_tag_key AS dataTagName,
+    sum(data_tag_key_count) AS dataTagNameNum
+    FROM report_data_tag_values FINAL
+    <where>
+      is_api_audit = 1
+      <if test="startTime">
+        AND event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND event_time &lt;= #{endTime}
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdQueryConditionList)">
+        <foreach collection="authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          <foreach collection="i.appIds" item="iii" open="app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+        </foreach>
+      </if>
+    </where>
+    GROUP BY dataTagName
+    ORDER BY dataTagNameNum DESC
+  </select>
+
+  <select id="findRiskApiFragilityRiskPolicyDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    policy_fragility_name riskPolicyName,
+    sum(risk_policy_num) riskPolicyNum,
+    CAST(sum(risk_policy_num) * 100.0 / #{fragilityRiskNum} AS DECIMAL(6,2)) riskPolicyRate
+    FROM report_risk_fragility
+    <where>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY policy_fragility_name
+    ORDER BY policy_fragility_name DESC
+  </select>
+
+  <select id="findRiskApiFragilityRiskLevelDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    policy_fragility_level riskPolicyLevelName,
+    sum(risk_policy_num) riskPolicyNum,
+    CAST(sum(risk_policy_num) * 100.0 / #{fragilityRiskNum} AS DECIMAL(6,2)) riskPolicyRate
+    FROM report_risk_fragility
+    <where>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY policy_fragility_level
+    ORDER BY policy_fragility_level DESC
+  </select>
+
+  <select id="findRiskApiFragilityRiskIncreasingTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+      trendTimeDateTime64,
+      toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+      trend_value
+    FROM (
+        SELECT
+          toStartOfInterval(discover_time_fmt, ${intervalXUnit}) as trendTimeDateTime64,
+          sum(risk_policy_num) as trend_value
+        FROM report_risk_fragility
+        <where>
+          <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+          <if test="startTime">
+            AND discover_time_fmt >= fromUnixTimestamp64Second(CAST(#{startTime}, 'Int64'))
+          </if>
+          <if test="endTime">
+            AND discover_time_fmt &lt;= fromUnixTimestamp64Second(CAST(#{endTime}, 'Int64'))
+          </if>
+        </where>
+        GROUP BY trendTimeDateTime64
+        ORDER BY trendTimeDateTime64 WITH FILL STEP (${intervalXUnit})
+    )
+  </select>
+
+  <select id="findRiskApiFragilityRiskIncreasingRepairedTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+      trendTimeDateTime64,
+      toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+      trend_value
+    FROM (
+        SELECT
+        toStartOfInterval(trend_time_fmt, ${intervalXUnit}) as trendTimeDateTime64,
+        sum(trend_value) as trend_value
+        FROM report_risk_api_fragility_risk_increasing_repaired_trend
+        <where>
+          <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+          <if test="startTime">
+            AND trend_time >= #{startTime}
+          </if>
+          <if test="endTime">
+            AND trend_time &lt;= #{endTime}
+          </if>
+        </where>
+        GROUP BY trendTimeDateTime64
+    ) ORDER BY trendTimeDateTime64 WITH FILL STEP (${intervalXUnit})
+  </select>
+
+  <select id="findRiskApiFragilityRiskRepairedSummary" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyRepairedDistributionVO">
+    SELECT
+    policy_fragility_level as riskPolicyLevelName,
+    sum(risk_policy_num) as riskPolicyNum,
+    sum(risk_policy_repaired_num) as riskPolicyRepairedNum
+    FROM report_risk_fragility
+    <where>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY policy_fragility_level
+    ORDER BY policy_fragility_level DESC
+  </select>
+
+  <select id="findRiskApiFragilityAppTop10" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityAppDistributionVO">
+    SELECT
+    t2.app_name_view AS riskFragilityAppName,
+    t2.app_status riskFragilityAppStatus,
+    t1.riskApiNum riskFragilityAppNum
+    FROM
+    (SELECT
+    app_id,
+    count(DISTINCT api_id) riskApiNum
+    FROM report_risk_fragility
+    <where>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY app_id) AS t1
+    JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    ORDER BY riskApiNum DESC LIMIT 10
+  </select>
+
+  <select id="findRiskApiBehaviorRiskPolicyDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    policy_behavior_name riskPolicyName,
+    sum(risk_policy_num) riskPolicyNum,
+    CAST(sum(risk_policy_num) * 100.0 / #{behaviorRiskNum} AS DECIMAL(6,2)) riskPolicyRate
+    FROM report_risk_behavior
+    <where>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+    </where>
+    GROUP BY policy_behavior_name
+    ORDER BY riskPolicyNum DESC
+  </select>
+
+  <select id="findRiskApiBehaviorRiskLevelDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    policy_behavior_level riskPolicyLevelName,
+    sum(risk_policy_num) riskPolicyNum,
+    CAST(sum(risk_policy_num) * 100.0 / #{behaviorRiskNum} AS DECIMAL(6,2)) riskPolicyRate
+    FROM report_risk_behavior
+    <where>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+    </where>
+    GROUP BY policy_behavior_level
+    ORDER BY riskPolicyLevelName DESC
+  </select>
+
+  <select id="findRiskApiBehaviorRiskIncreasingTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+      trendTimeDateTime64,
+      toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+      trend_value
+    FROM (
+        SELECT
+          toStartOfInterval(discover_time_fmt, INTERVAL 1 DAY) as trendTimeDateTime64,
+          sum(risk_policy_num) as trend_value
+        FROM report_risk_behavior
+        <where>
+          <if test="startTime">
+            AND discover_time >= #{startTime}
+          </if>
+          <if test="endTime">
+            AND discover_time &lt;= #{endTime}
+          </if>
+          <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </where>
+        GROUP BY trendTimeDateTime64
+    ) ORDER BY trendTimeDateTime64 WITH FILL STEP (INTERVAL 1 DAY)
+  </select>
+
+  <select id="findRiskApiBehaviorRiskIncreasingConfirmedTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+      trendTimeDateTime64,
+      toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+      trend_value
+    FROM (
+        SELECT
+          toStartOfInterval(trend_time_fmt, ${intervalXUnit}) as trendTimeDateTime64,
+          sum(trend_value) as trend_value
+        FROM report_risk_api_behavior_risk_increasing_confirmed_trend
+        <where>
+          <if test="startTime">
+            AND trend_time >= #{startTime}
+          </if>
+          <if test="endTime">
+            AND trend_time &lt;= #{endTime}
+          </if>
+          <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </where>
+        GROUP BY trendTimeDateTime64
+    ) ORDER BY trendTimeDateTime64 WITH FILL STEP (${intervalXUnit})
+  </select>
+
+  <select id="findRiskApiBehaviorRiskBodyInfoTop5" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskBehaviorBodyInfoBO">
+    SELECT
+    risk_behavior_body_info riskBehaviorBodyInfo,
+    risk_behavior_body_class riskBehaviorBodyClass,
+    sum(risk_policy_num) riskBehaviorPolicyNum
+    FROM report_risk_behavior
+    <where>
+      risk_behavior_body_class IN ('ip', 'account')
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY risk_behavior_body_info, risk_behavior_body_class
+    ORDER BY riskBehaviorPolicyNum DESC
+    LIMIT 5
+  </select>
+
+</mapper>

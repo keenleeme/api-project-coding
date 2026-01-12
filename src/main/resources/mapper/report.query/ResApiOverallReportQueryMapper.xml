@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResApiOverallReportQueryMapper">
+
+  <select id="findResApiNum" resultType="long">
+    SELECT
+      COUNT(*) resApiNum
+    FROM t_res_api
+    <where>
+      <foreach collection="query.authAppIdListInCk" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findResApiLifeCycleDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.ResLifeCycleVO">
+    SELECT
+        t1.api_life_cycle resLifeCycleName,
+        COUNT(*) resLifeCycleNum,
+        CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS DECIMAL(6,2)) AS resLifeCycleRate
+    FROM t_res_api t1
+    <where>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.api_life_cycle
+  </select>
+
+  <select id="findResApiContentTypeDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      arrayJoin(t1.api_content_type) AS "name",
+      COUNT(DISTINCT t1.api_id) AS "value",
+      CAST("value"*100.0/SUM("value") OVER () AS Decimal(6,2)) AS rate
+    FROM t_res_api t1
+    <where>
+      AND t1.api_content_type IS NOT NULL
+      AND length(t1.api_content_type) !=0
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY "name"
+    ORDER BY "name" DESC
+  </select>
+
+  <select id="findResApiExposedDataTagDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.DataTagNameVO">
+    SELECT
+      arrayJoin(arrayDistinct(arrayConcat(t1.req_data_tag_name,t1.rsp_data_tag_name))) AS dataTagName,
+      COUNT(DISTINCT t1.api_id) dataTagNameNum
+    FROM t_res_api t1
+    <where>
+      AND (length(t1.req_data_tag_name) != 0 OR length(t1.rsp_data_tag_name) != 0)
+      <if test="startTime">
+        AND last_active_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND last_active_time &lt;= #{endTime}
+      </if>
+      <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY dataTagName
+    ORDER BY dataTagNameNum DESC
+  </select>
+
+  <select id="findResApiVisitNumTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    trendTimeDateTime64,
+    toUnixTimestamp(formatDateTime(trendTimeDateTime64,'%Y-%m-%d %R:%S')) AS trendTime,
+    trendValue
+    FROM (
+    SELECT
+    toStartOfInterval(trend_time_fmt, ${intervalXUnit}) AS trendTimeDateTime64,
+    sum(trend_value) AS trendValue
+    FROM report_visit_num_trend FINAL
+    <where>
+      AND is_api_audit = 1
+      <if test="startTime">
+        AND trend_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+      </if>
+      <if test="endTime">
+        AND trend_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdQueryConditionList)">
+        <foreach collection="authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          <foreach collection="i.appIds" item="iii" open="app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+        </foreach>
+      </if>
+    </where>
+    GROUP BY trendTimeDateTime64
+    ) ORDER BY trendTimeDateTime64 WITH FILL STEP (${intervalXUnit})
+  </select>
+
+  <select id="findResApiExposedDataTagNumTrend" resultType="com.dbappsecurity.aas.module.audit.log.entity.AlarmLog">
+    SELECT
+      t1.event_time As eventTime,
+      toJSONString(t1.data_tag_hit_details) AS ext7
+    FROM log_audit t1
+    WHERE t1.is_api_audit = 1
+    AND notEmpty(t1.data_tag_hit_details)
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+  </select>
+
+  <select id="findResApiExposedDataTagNumCount" resultType="long">
+    SELECT
+    count(*)
+    FROM log_audit t1
+    WHERE t1.is_api_audit = 1
+    AND notEmpty(t1.data_tag_hit_details)
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+  </select>
+
+  <select id="findRiskApiLevelDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    WITH  (SELECT COUNT(*) FROM t_res_api t1
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.apiId)">
+        AND t1.api_id = #{query.apiId}
+      </if>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+                           ) AS api_total_num,
+    risk_api_distribution AS(SELECT
+    t1.policy_fragility_level AS risk_policy_level_name,
+    COUNT(DISTINCT api_id) AS risk_policy_num
+    FROM t_risk_fragility t1
+    JOIN t_res_api t2 ON t2.api_id = t1.api_id
+    <where>
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="AND t1.api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY risk_policy_level_name
+    ORDER BY risk_policy_level_name DESC),
+    (SELECT SUM(risk_policy_num) FROM risk_api_distribution) AS risk_api_total_num
+
+    SELECT
+    t1.risk_policy_level_name,
+    t1.risk_policy_num::Int64 AS risk_policy_num,
+    CAST(t1.risk_policy_num*100.0/api_total_num AS Decimal(6,2)) AS risk_policy_rate
+    FROM risk_api_distribution t1 ORDER BY risk_policy_level_name DESC
+
+    UNION ALL
+
+    SELECT   0   AS risk_policy_level_name,
+    (api_total_num - risk_api_total_num) AS risk_policy_num,
+    CASE WHEN risk_policy_num &lt;= 0 THEN 0 ELSE (CAST(risk_policy_num * 100.0 / api_total_num AS Decimal(6, 2))) END AS risk_policy_rate
+  </select>
+
+  <select id="findRiskApiPolicyDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+      t1.policy_fragility_name riskPolicyName,
+      COUNT(api_id) riskPolicyNum,
+      CAST(COUNT(api_id) * 100.0 / (
+        SELECT COUNT(*) FROM t_res_api
+        <where>
+          <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </where>
+      ) AS DECIMAL(6,2)) riskPolicyRate
+    FROM t_risk_fragility t1
+    <where>
+        AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY riskPolicyName
+    ORDER BY riskPolicyNum DESC
+  </select>
+
+  <select id="findResApiFragilityRepairedSummary" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyRepairedDistributionVO">
+    SELECT
+        t1.policy_fragility_level AS riskPolicyLevelName,
+      countIf(t1.risk_fragility_curr_handle_status != 'unhandled') AS riskPolicyHandledNum,
+      countIf(t1.risk_fragility_curr_handle_status = 'repaired') AS riskPolicyRepairedNum
+    FROM t_risk_fragility t1
+    <where>
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.policy_fragility_level
+    ORDER BY t1.policy_fragility_level DESC
+  </select>
+
+</mapper>

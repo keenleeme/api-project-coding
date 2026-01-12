@@ -1,0 +1,11 @@
+{
+  "appId": ${app_id},
+  "appName": "${app_name}",
+  "appMainClass":"${app_main_class}",
+  "appSubClass":"${app_sub_class}",
+  "appDomain":"${app_domain}",
+  "appIpPort":"${app_ip_port}",
+  "discoverTime":"${discover_time}",
+  "isMergedApp":${is_merged_app},
+  "dataSource":"API监测平台"
+}

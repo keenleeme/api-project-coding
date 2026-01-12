@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.behavior.mapper.RiskBehaviorHandleLogMapper">
+
+  <select id="findRiskFragilityHandleLogList"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorHandleLogVO">
+    SELECT
+      t1.risk_behavior_handle_log_id AS riskBehaviorHandleLogId,
+      t1.risk_behavior_id AS riskBehaviorId,
+      t1.risk_behavior_handle_status AS riskBehaviorHandleStatus,
+      t1.risk_behavior_handle_comment AS riskBehaviorHandleComment,
+      COALESCE(t2.user_name, '--') AS riskBehaviorHandleUserName,
+      t1.risk_behavior_handle_time AS riskBehaviorHandleTime
+    FROM t_risk_behavior_handle_log t1
+           LEFT JOIN user_user t2 ON t1.risk_behavior_handle_user_id = t2.user_id
+    WHERE t1.risk_behavior_id = #{riskBehaviorId}
+    ORDER BY t1.risk_behavior_handle_time DESC
+  </select>
+</mapper>

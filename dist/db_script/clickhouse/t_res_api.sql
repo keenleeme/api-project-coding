@@ -1,0 +1,38 @@
+-- 创建API资源CK同步表
+CREATE TABLE IF NOT EXISTS t_res_api
+(
+    `api_id` UInt64,
+    `api_name` Nullable(String),
+    `api_method` Nullable(String),
+    `api_path` Nullable(String),
+    `app_id` Nullable(Int64),
+    `api_life_cycle` Nullable(String),
+    `api_content_type` Array(String),
+    `api_dest_domain` Array(String),
+    `api_visit_num` Nullable(Int64),
+    `api_risk_fragility_count` Nullable(Int64),
+    `discover_time` DateTime64(6),
+    `last_active_time` Nullable(DateTime64(6)),
+    `last_relive_time` Nullable(DateTime64(6)),
+    `req_data_tag_name` Array(String),
+    `rsp_data_tag_name` Array(String),
+    `api_src_domain` Array(String),
+    `api_no_repeat_data_volume` Int64,
+    `api_class` String,
+    `api_type` Array(String),
+    `is_depart_frontier` Int16,
+    `is_depart_security_domain` Int16,
+    `is_scanning_assets` Int16,
+    `ai_interpretation_is_api` Nullable(Int16),
+    `ai_interpretation_business_type` Array(String),
+    `ai_interpretation_business_data` Array(String),
+    `policy_fragility_id` Array(String),
+    `policy_fragility_level` Array(String),
+    `policy_fragility_name` Array(String),
+    `is_internet_api_dest_domain` Int16,
+    `is_internet_api_src_domain` Int16,
+    INDEX idx_api_id api_id TYPE minmax GRANULARITY 8,
+    INDEX idx_app_id app_id TYPE minmax GRANULARITY 8,
+    INDEX idx_api_class api_class TYPE set(0) GRANULARITY 4
+) ENGINE ReplacingMergeTree
+      ORDER BY (api_id);

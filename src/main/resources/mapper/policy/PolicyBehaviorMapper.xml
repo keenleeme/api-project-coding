@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.policy.behavior.mapper.PolicyBehaviorMapper">
+  <select id="findPolicyBehaviorPage"
+    resultType="com.dbappsecurity.aas.module.policy.behavior.entity.PolicyBehaviorVO">
+    SELECT
+    t1.policy_behavior_id,
+    t1.policy_behavior_name,
+    t1.policy_behavior_status,
+    t1.policy_behavior_desc,
+    t1.policy_behavior_level,
+    t1.policy_behavior_api,
+    t1,policy_behavior_notification,
+    t1.policy_behavior_check_rule,
+    t1.policy_behavior_ignore_rule,
+    t1.policy_behavior_body,
+    t1.policy_behavior_source,
+    t1.policy_behavior_protocol,
+    t1.policy_behavior_log_type,
+    t1.policy_behavior_type,
+    t1.policy_behavior_risk_type
+    FROM t_policy_behavior t1
+    <where>
+      <if test="query.policyBehaviorType != null">
+        AND policy_behavior_type = #{query.policyBehaviorType}
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorId,',',0,true,true)"
+        open="AND t1.policy_behavior_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyBehaviorName)">
+        AND t1.policy_behavior_name LIKE CONCAT('%',#{query.policyBehaviorName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorStatus,',',0,true,true)"
+        open="AND t1.policy_behavior_status IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorSource,',',0,true,true)"
+        open="AND t1.policy_behavior_source IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyBehaviorLevel,',',0,true,true)"
+        open="AND t1.policy_behavior_level IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyBehaviorRiskType)">
+        AND string_to_array(t1.policy_behavior_risk_type,',') &amp;&amp; string_to_array(#{query.policyBehaviorRiskType}::TEXT,',')
+      </if>
+    </where>
+  </select>
+
+  <select id="findPolicyBehaviorWithIgnoreRule" resultType="com.dbappsecurity.aas.module.policy.behavior.entity.PolicyBehaviorVO">
+    SELECT
+      policy_behavior_id,
+      policy_behavior_ignore_rule::TEXT
+    FROM t_policy_behavior
+    WHERE policy_behavior_ignore_rule != '[]'
+  </select>
+
+  <select id="findPolicyBehaviorWithApiRule" resultType="com.dbappsecurity.aas.module.policy.behavior.entity.PolicyBehaviorVO">
+    SELECT
+      policy_behavior_id,
+      policy_behavior_api::TEXT
+    FROM t_policy_behavior
+    WHERE (policy_behavior_api -> 'apiDimensionClass')::TEXT IN ('"app"', '"apiSpecify"')
+  </select>
+
+  <select id="findPolicyBehaviorWithDepartmentSpecify" resultType="com.dbappsecurity.aas.module.policy.behavior.entity.PolicyBehaviorVO">
+    SELECT
+      policy_behavior_id,
+      policy_behavior_body::TEXT
+    from t_policy_behavior
+    where (policy_behavior_body ->> 'accountMethod')::TEXT = 'departmentSpecify'::TEXT
+  </select>
+
+  <update id="updatePolicyBehaviorWhenSwitchDataEyeVersion">
+    update t_policy_behavior set policy_behavior_status = 'disable' where policy_behavior_type = 'aas';
+    update t_policy_behavior set policy_behavior_status = 'enable' where policy_behavior_type = 'dataEye'
+  </update>
+
+  <select id="findPolicyBehaviorByDictDepartmentIds" resultType="com.dbappsecurity.aas.module.policy.behavior.entity.PolicyBehaviorVO">
+    SELECT
+      t1.policy_behavior_id,
+      t1.policy_behavior_name,
+      t1.policy_behavior_status,
+      t1.policy_behavior_desc,
+      t1.policy_behavior_level,
+      t1.policy_behavior_api,
+      t1.policy_behavior_notification,
+      t1.policy_behavior_check_rule,
+      t1.policy_behavior_ignore_rule,
+      t1.policy_behavior_body,
+      t1.policy_behavior_source,
+      t1.policy_behavior_protocol,
+      t1.policy_behavior_log_type,
+      t1.policy_behavior_type
+    FROM
+      t_policy_behavior t1
+    WHERE
+      json_arr_to_text_arr(t1.policy_behavior_body -> 'departmentIds') &amp;&amp; string_to_array(#{ids}, ',' )
+  </select>
+</mapper>

@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.data.mapper.DataManageMapper">
+  <select id="getDataPartitions" resultType="java.lang.String">
+    SELECT DISTINCT `partition`
+    FROM system.parts
+    WHERE `database` = currentDatabase()
+      AND `table` IN ('log_audit', 'log_alarm', 'log_file')
+  </select>
+
+  <select id="getPartitionSize" resultType="java.lang.Long">
+    SELECT sum(bytes_on_disk) AS data_size
+    FROM system.parts
+    WHERE `database` = currentDatabase()
+      AND `table` IN ('log_audit', 'log_alarm', 'log_file')
+      AND partition = #{partition}
+  </select>
+
+  <delete id="dropAuditPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `log_audit` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropAlarmPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `log_alarm` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropFilePartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `log_file` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportActiveAssetPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_active_asset` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportActiveRiskPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_active_risk` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportDataTagValuesPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_data_tag_values` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportFrontPageAccessFlowPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_front_page_access_flow_direction` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportFrontPageAlarmNumSipPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_front_page_alarm_num_sip` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportRiskBehaviorAnalyzePartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_risk_behavior_analyze` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportRiskBehaviorAnalyzeApiDistributionPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_risk_behavior_analyze_api_distribution` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="dropReportVisitNumTrendPartition">
+    <!-- 注意，此处参数必须为内部的分区名称，参数来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE `report_visit_num_trend` DROP PARTITION ${partition}
+  </delete>
+
+  <delete id="freezeAuditPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE log_audit FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeAlarmPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE log_alarm FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeFilePartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE log_file FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportActiveAssetPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_active_asset FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportActiveRiskPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_active_risk FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportDataTagValuesPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_data_tag_values FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportFrontPageAccessFlowPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_front_page_access_flow_direction FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportFrontPageAlarmNumSipPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_front_page_alarm_num_sip FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportRiskBehaviorAnalyzePartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_risk_behavior_analyze FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportRiskBehaviorAnalyzeApiDistributionPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_risk_behavior_analyze_api_distribution FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="freezeReportVisitNumTrendPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_visit_num_trend FREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeAuditPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE log_audit UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeAlarmPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE log_alarm UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeFilePartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE log_file UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportActiveAssetPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_active_asset  UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportActiveRiskPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_active_risk UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportDataTagValuesPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_data_tag_values UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportFrontPageAccessFlowPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_front_page_access_flow_direction UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportFrontPageAlarmNumSipPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_front_page_alarm_num_sip UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportRiskBehaviorAnalyzePartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_risk_behavior_analyze UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportRiskBehaviorAnalyzeApiDistributionPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_risk_behavior_analyze_api_distribution UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <delete id="unfreezeReportVisitNumTrendPartition">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE report_visit_num_trend UNFREEZE PARTITION ${partition} WITH NAME '${backupName}'
+  </delete>
+
+  <select id="checkPartitionExists" resultType="java.lang.Boolean">
+    SELECT EXISTS(SELECT FROM pg_tables WHERE schemaname = "current_schema"() AND tablename = #{partition})
+  </select>
+
+  <update id="attachAuditLogPartition">
+    ALTER TABLE log_audit ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachAlarmLogPartition">
+    ALTER TABLE log_alarm ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachFileLogPartition">
+    ALTER TABLE log_file ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportActiveAssetPartition">
+    ALTER TABLE report_active_asset ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportActiveRiskPartition">
+    ALTER TABLE report_active_risk ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportDataTagValuesPartition">
+    ALTER TABLE report_data_tag_values ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportFrontPageAccessFlowPartition">
+    ALTER TABLE report_front_page_access_flow_direction ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportFrontPageAlarmNumSipPartition">
+    ALTER TABLE report_front_page_alarm_num_sip ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportRiskBehaviorAnalyzePartition">
+    ALTER TABLE report_risk_behavior_analyze ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportRiskBehaviorAnalyzeApiDistributionPartition">
+    ALTER TABLE report_risk_behavior_analyze_api_distribution ATTACH PARTITION '${partition}'
+  </update>
+
+  <update id="attachReportVisitNumTrendPartition">
+    ALTER TABLE report_visit_num_trend ATTACH PARTITION '${partition}'
+  </update>
+
+  <select id="getAuditStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'log_audit'
+  </select>
+
+  <select id="getAlarmStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'log_alarm'
+  </select>
+
+  <select id="getFileStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'log_file'
+  </select>
+
+  <select id="getReportActiveAssetStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_active_asset'
+  </select>
+
+  <select id="getReportActiveRiskStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_active_risk'
+  </select>
+
+  <select id="getReportDataTagValuesStorePathStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_data_tag_values'
+  </select>
+
+  <select id="getReportReportFrontPageAccessFlowDirectionStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_front_page_access_flow_direction'
+  </select>
+
+  <select id="getReportFrontPageAlarmNumSipStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_front_page_alarm_num_sip'
+  </select>
+
+  <select id="getReportRiskBehaviorAnalyzeStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_risk_behavior_analyze'
+  </select>
+
+  <select id="getReportRiskBehaviorAnalyzeApiDistributionStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_risk_behavior_analyze_api_distribution'
+  </select>
+
+  <select id="getReportVisitNumTrendStorePath" resultType="java.lang.String">
+    SELECT data_paths[1] AS `store_path`
+    FROM system.tables
+    WHERE `database` = currentDatabase()
+      AND `name` = 'report_visit_num_trend'
+  </select>
+
+  <select id="getSSDOnlineSize" resultType="long">
+    SELECT sum(bytes_on_disk) AS data_size
+    FROM system.parts
+    WHERE `database` = currentDatabase()
+    AND `table` IN ('log_audit', 'log_alarm', 'log_file')
+    AND disk_name = #{ssdDiskName}
+  </select>
+
+  <select id="getPartitionShadowPaths" resultType="java.lang.String">
+    SELECT replaceOne(t1.path, t2.path, concat(t2.path, 'shadow/', #{backupDirName}, '/')) AS shadow_path
+    FROM system.parts AS t1
+    INNER JOIN system.disks AS t2 ON t1.disk_name = t2.name
+    WHERE t1.partition_id = #{partition}
+      AND t1.`table` = #{tableName}
+      AND t1.database = currentDatabase()
+  </select>
+
+  <select id="getPartitionDiskPaths" resultType="java.lang.String">
+    SELECT DISTINCT t2.path
+    FROM system.parts AS t1
+    INNER JOIN system.disks AS t2 ON t1.disk_name = t2.name
+    WHERE t1.partition_id = #{partition}
+      AND t1.`table` IN ('log_audit', 'log_alarm', 'log_file','report_active_asset','report_active_risk','report_data_tag_values','report_front_page_access_flow_direction'
+                        ,'report_front_page_alarm_num_sip','report_risk_behavior_analyze','report_risk_behavior_analyze_api_distribution','report_visit_num_trend')
+      AND t1.database = currentDatabase()
+  </select>
+
+  <select id="getPartsWithSumSize" resultType="com.dbappsecurity.aas.module.data.entity.ClickHousePart">
+    SELECT *
+    FROM
+    (
+        SELECT
+            name AS partName,
+            `table` AS tableName,
+            bytes_on_disk AS bytesOnDisk,
+            sum(bytes_on_disk) OVER (ORDER BY min_time ASC, max_time ASC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS totalSize
+        FROM system.parts
+        WHERE (`table` IN ('log_audit', 'log_alarm', 'log_file')) AND (disk_name = #{ssdDiskName})
+    )
+    WHERE #{minSize} >= totalSize
+  </select>
+
+  <update id="movePartToDefault">
+    <!-- 注意，此处参数必须来源于内部，决不能把用户输入直接传入进来拼接，避免SQL注入 -->
+    ALTER TABLE ${tableName} MOVE PART '${partName}' TO disk 'default'
+  </update>
+</mapper>

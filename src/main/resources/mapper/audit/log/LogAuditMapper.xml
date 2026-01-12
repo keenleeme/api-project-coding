@@ -1,0 +1,2009 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.audit.log.mapper.LogAuditMapper">
+
+  <sql id="apiPathQueryCondition">
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+        <if test="query.apiPathQueryConditionList[0].isApiAudit == -1">
+          AND t1.is_api_audit = -1
+        </if>
+        AND t1.is_api_audit = #{query.apiPathQueryConditionList[0].isApiAudit}
+        AND
+        <foreach collection="query.apiPathQueryConditionList" open="(" item="i" separator="OR" close=")">
+          (
+            <foreach collection="i.resIds" item="apiId" open="t1.api_id IN(" separator="," close=")">
+              #{apiId}
+            </foreach>
+            OR
+            (
+              t1.api_id = 0
+              AND
+              (
+                t1.http_method = #{i.httpMethod}
+                <if test="i.appIdQueryCondition != null">
+                  AND (
+                    <foreach collection="i.appIdQueryCondition.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+                      #{iii}
+                    </foreach>
+                    OR ((t1.app_id = 0 OR t1.app_id IS NULL)
+                      <foreach collection="i.appIdQueryCondition.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator=","
+                        close=")">
+                        #{ii.ipPortSearch}
+                      </foreach>
+                    )
+                  )
+                </if>
+                <choose>
+                  <when
+                    test="i.apiPathSegments != null and i.apiPathSegments == '{}' and i.apiPthLength != null and i.apiPthLength == 0">
+                    AND t1.api_path_segments = #{i.apiPathSegments}
+                  </when>
+                  <otherwise>
+                    <foreach collection="@cn.hutool.json.JSONUtil@toBean(i.apiPathSegments,@java.util.Map@class).entrySet()"
+                      index="key" item="value"
+                      open="AND (" separator="AND" close=")">
+                      t1.api_path_segments[#{key}] = #{value}
+                    </foreach>
+                    <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(i.apiPthLength)">
+                      AND #{i.apiPthLength} = length(mapKeys(t1.api_path_segments))
+                    </if>
+                  </otherwise>
+                </choose>
+              )
+            )
+          )
+        </foreach>
+      </if>
+  </sql>
+
+  <sql id="logAuditPageQueryCondition">
+    <if test="query.startTime">
+      <!-- AND t1.event_time >= #{query.startTime} -->
+      <!-- 分区键 -->
+      AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+    </if>
+    <if test="query.endTime">
+      <!--AND t1.event_time &lt;= #{query.endTime}-->
+      <!-- 分区键 -->
+      AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sessionId)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.sessionId,',',0, true, true)"
+        open="t1.session_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.auditLogId)">
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.auditLogId,',',0, true, true)"
+        open="AND t1.audit_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="query.auditLogIdPair">
+      AND t1.event_time_fmt BETWEEN get_min_time_by_log_id(#{query.auditLogIdPair.first})
+      AND get_max_time_by_log_id(#{query.auditLogIdPair.second})
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.protoApp)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.protoApp,',',0, true, true)"
+        open="t1.proto_app IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dip)">
+      AND t1.dip LIKE CONCAT('%', #{query.dip}, '%')
+      <!--<foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dip,',',0, true, true)"
+        open="t1.dip IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>-->
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sip)">
+      AND t1.sip LIKE CONCAT('%', #{query.sip}, '%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sipEq)">
+      AND t1.sip = #{query.sipEq}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileName)">
+      AND file_name_all::String LIKE concat('%',#{query.fileName},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileMd5)">
+      AND file_md5_all::String LIKE concat('%',#{query.fileMd5},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.httpUrl)">
+      AND t1.req_url LIKE concat('%',#{query.httpUrl},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.httpMethod)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.httpMethod,',',0, true, true)"
+        open="t1.http_method IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqKeyword)">
+      <bind name="reqKeywordLike" value='@cn.hutool.core.text.CharSequenceUtil@concat(true,"%",query.reqKeyword,"%")'/>
+      <bind name="reqKeywordLikeUnicode"
+        value='@cn.hutool.core.text.CharSequenceUtil@concat(true,"%",@cn.hutool.core.text.CharSequenceUtil@replace(@cn.hutool.core.text.UnicodeUtil@toUnicode(query.reqKeyword),"\\u","\\\\u"),"%")'/>
+      AND (
+      t1.req_domain LIKE #{reqKeywordLike}
+      OR t1.req_url LIKE #{reqKeywordLike}
+      OR (
+      t1.req_body LIKE #{reqKeywordLike}
+      OR t1.req_body LIKE #{reqKeywordLikeUnicode}
+      )
+      OR t1.req_header_all::VARCHAR LIKE #{reqKeywordLike}
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspKeyword)">
+      <bind name="rspKeywordLike" value='@cn.hutool.core.text.CharSequenceUtil@concat(true,"%",query.rspKeyword,"%")'/>
+      <bind name="rspKeywordLikeUnicode"
+        value='@cn.hutool.core.text.CharSequenceUtil@concat(true,"%",@cn.hutool.core.text.CharSequenceUtil@replace(@cn.hutool.core.text.UnicodeUtil@toUnicode(query.rspKeyword),"\\u","\\\\u"),"%")'/>
+      AND (
+      t1.rsp_code LIKE #{rspKeywordLike}
+      OR (
+      t1.rsp_body LIKE #{rspKeywordLike}
+      OR t1.rsp_body LIKE #{rspKeywordLikeUnicode}
+      )
+      OR t1.rsp_header_all::VARCHAR LIKE #{rspKeywordLike}
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqHeader)">
+      AND t1.req_header_all::VARCHAR LIKE CONCAT('%',#{query.reqHeader},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqLine)">
+      AND t1.req_line LIKE CONCAT('%',#{query.reqLine},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqBody)">
+      <bind name="reqBodyLikeUnicode"
+        value='@cn.hutool.core.text.CharSequenceUtil@concat(true,"%",@cn.hutool.core.text.CharSequenceUtil@replace(@cn.hutool.core.text.UnicodeUtil@toUnicode(query.reqBody),"\\u","\\\\u"),"%")'/>
+      AND (
+      t1.req_body LIKE CONCAT('%',#{query.reqBody},'%')
+      OR t1.req_body LIKE #{reqBodyLikeUnicode}
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspHeader)">
+      AND t1.rsp_header_all::VARCHAR LIKE CONCAT('%',#{query.rspHeader},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspLine)">
+      AND t1.rsp_line LIKE CONCAT('%',#{query.rspLine},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspBody)">
+      <bind name="rspBodyLikeUnicode"
+        value='@cn.hutool.core.text.CharSequenceUtil@concat(true,"%",@cn.hutool.core.text.CharSequenceUtil@replace(@cn.hutool.core.text.UnicodeUtil@toUnicode(query.rspBody),"\\u","\\\\u"),"%")'/>
+      AND (
+      t1.rsp_body LIKE CONCAT('%',#{query.rspBody},'%')
+      OR t1.rsp_body LIKE #{rspBodyLikeUnicode}
+      )
+    </if>
+    <choose>
+      <when
+        test="query.isUnknownLoginUser == @com.dbappsecurity.aas.module.audit.log.entity.enums.YesNoEnum@YES">
+        AND 1 = empty(trimBoth(t1.login_user))
+      </when>
+      <otherwise>
+        <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUser)">
+          AND t1.login_user LIKE CONCAT('%', #{query.loginUser}, '%')
+        </if>
+      </otherwise>
+    </choose>
+    <choose>
+      <when
+        test="query.isUnknownLoginUser == @com.dbappsecurity.aas.module.audit.log.entity.enums.YesNoEnum@YES">
+        AND 1 = empty(trimBoth(t1.login_user))
+      </when>
+      <otherwise>
+        <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUserEq)">
+          AND t1.login_user LIKE CONCAT('%', #{query.loginUserEq}, '%')
+        </if>
+      </otherwise>
+    </choose>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDomain)">
+      AND t1.req_domain LIKE CONCAT('%', #{query.reqDomain}, '%')
+      <!--<foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.reqDomain,',',0, true, true)"
+        open="t1.req_domain IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>-->
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspSuccess)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.rspSuccess,',',0, true, true)"
+        open="t1.rsp_success IN (" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagName)">
+      AND hasAny(t1.req_data_tag_name_all,splitByChar(',',#{query.reqDataTagName}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagName)">
+      AND hasAny(t1.rsp_data_tag_name_all,splitByChar(',',#{query.rspDataTagName}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagNameAnd)">
+      AND hasAll(t1.req_data_tag_name_all,splitByChar(',',#{query.reqDataTagNameAnd}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagNameAnd)">
+      AND hasAll(t1.rsp_data_tag_name_all,splitByChar(',',#{query.rspDataTagNameAnd}))
+    </if>
+    <include refid="apiPathQueryCondition" />
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.urlPathQueryConditionList)">
+      AND
+      <foreach collection="query.urlPathQueryConditionList" open="(" item="i" separator="OR" close=")">
+        (
+          <foreach collection="i.resIds" item="urlId" open="t1.url_id IN(" separator="," close=")">
+            #{urlId}
+          </foreach>
+          OR
+          (
+            t1.url_id = 0
+            AND
+            (
+              t1.http_method = #{i.httpMethod}
+              <if test="i.appIdQueryCondition != null">
+                AND (
+                  <foreach collection="i.appIdQueryCondition.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+                    #{iii}
+                  </foreach>
+                  OR((t1.app_id = 0 OR t1.app_id IS NULL)
+                    <foreach collection="i.appIdQueryCondition.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+                      #{ii.ipPortSearch}
+                    </foreach>
+                  )
+                )
+              </if>
+              <choose>
+                <when
+                  test="i.apiPathSegments != null and i.apiPathSegments == '{}' and i.apiPthLength != null and i.apiPthLength == 0">
+                  AND t1.api_path_segments = #{i.apiPathSegments}
+                </when>
+                <otherwise>
+                  <foreach collection="@cn.hutool.json.JSONUtil@toBean(i.apiPathSegments,@java.util.Map@class).entrySet()"
+                    index="key" item="value"
+                    open="AND (" separator="AND" close=")">
+                    t1.api_path_segments[#{key}] = #{value}
+                  </foreach>
+                  <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(i.apiPthLength)">
+                    AND #{i.apiPthLength} = length(mapKeys(t1.api_path_segments))
+                  </if>
+                </otherwise>
+              </choose>
+            )
+          )
+        )
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.apiPathCondition)">
+      <choose>
+        <when
+          test="query.apiPathCondition.apiPathSegments != null and query.apiPathCondition.apiPathSegments == '{}'
+          and query.apiPathCondition.apiPthLength != null and query.apiPathCondition.apiPthLength == 0">
+          AND t1.api_path_segments = #{query.apiPathCondition.apiPathSegments}
+        </when>
+        <otherwise>
+          <foreach collection="@cn.hutool.json.JSONUtil@toBean(query.apiPathCondition.apiPathSegments,@java.util.Map@class).entrySet()"
+            index="key" item="value"
+            open="AND (" separator="AND" close=")">
+            t1.api_path_segments[#{key}] = #{value}
+          </foreach>
+          <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.apiPathCondition.apiPthLength)">
+            AND #{query.apiPathCondition.apiPthLength} = length(mapKeys(t1.api_path_segments))
+          </if>
+        </otherwise>
+      </choose>
+    </if>
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+      <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        (
+        <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.behaviorQueryCondition)">
+      AND t1.audit_id IN
+      (select
+      arrayJoin(audit_id_all)
+      from (SELECT
+      t1.audit_id_all audit_id_all
+      FROM log_alarm t1
+      <where>
+        AND t1.policy_class = 'behavior'
+        <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.behaviorQueryCondition)">
+          <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.behaviorQueryCondition.bodyClass)">
+            <choose>
+              <when
+                test="query.behaviorQueryCondition.bodyClass == @com.dbappsecurity.aas.module.policy.behavior.entity.config.PolicyBehaviorBodyClassEnum@IP">
+                AND t1.policy_id = #{query.behaviorQueryCondition.policyId}
+                AND t1.sip = #{query.behaviorQueryCondition.sip}
+                AND t1.risk_behavior_body_class IN ('ip', 'ipApi')
+              </when>
+              <when
+                test="query.behaviorQueryCondition.bodyClass == @com.dbappsecurity.aas.module.policy.behavior.entity.config.PolicyBehaviorBodyClassEnum@ACCOUNT">
+                AND t1.policy_id = #{query.behaviorQueryCondition.policyId}
+                AND t1.dip_port = concat(#{query.behaviorQueryCondition.dip}, '_',
+                toString(#{query.behaviorQueryCondition.dport}))
+                AND t1.login_user = #{query.behaviorQueryCondition.loginUser}
+                AND t1.risk_behavior_body_class IN ('account', 'accountApi')
+              </when>
+              <when
+                test="query.behaviorQueryCondition.bodyClass == @com.dbappsecurity.aas.module.policy.behavior.entity.config.PolicyBehaviorBodyClassEnum@DATA_TAG">
+                AND t1.policy_id = #{query.behaviorQueryCondition.policyId}
+                AND
+                hasAll(mapKeys(t1.data_tag_hit_details),splitByString(',',#{query.behaviorQueryCondition.dataTagNameList}))
+                AND length(t1.data_tag_hit_details) =
+                length(splitByString(',',#{query.behaviorQueryCondition.dataTagNameList}))
+                AND t1.risk_behavior_body_class = 'dataTag'
+              </when>
+              <when test="query.behaviorQueryCondition.bodyClass == @com.dbappsecurity.aas.module.policy.behavior.entity.config.PolicyBehaviorBodyClassEnum@API">
+                AND t1.risk_behavior_body_class = 'api'
+                AND t1.policy_id = #{query.behaviorQueryCondition.policyId}
+                <if test="query.behaviorQueryCondition.apiPathQueryCondition">
+                  <if test="query.behaviorQueryCondition.apiPathQueryCondition.isApiAudit == -1">
+                    AND t1.is_api_audit = -1
+                  </if>
+                  AND t1.is_api_audit = #{query.behaviorQueryCondition.apiPathQueryCondition.isApiAudit}
+                  AND t1.http_method = #{query.behaviorQueryCondition.apiPathQueryCondition.httpMethod}
+                  <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.behaviorQueryCondition.apiPathQueryCondition.appIdQueryCondition.appIpPorts)">
+                    AND t1.dip_port IN
+                    <foreach collection="query.behaviorQueryCondition.apiPathQueryCondition.appIdQueryCondition.appIpPorts" open="(" item="ii" separator="," close=")">
+                      #{ii.ipPortSearch}
+                    </foreach>
+                  </if>
+                  <choose>
+                    <when
+                      test="query.behaviorQueryCondition.apiPathQueryCondition.apiPathSegments != null and query.behaviorQueryCondition.apiPathQueryCondition.apiPathSegments == '{}' and query.behaviorQueryCondition.apiPathQueryCondition.apiPthLength != null and query.behaviorQueryCondition.apiPathQueryCondition.apiPthLength == 0">
+                      AND t1.api_path_segments = #{i.apiPathSegments}
+                    </when>
+                    <otherwise>
+                      <foreach collection="@cn.hutool.json.JSONUtil@toBean(query.behaviorQueryCondition.apiPathQueryCondition.apiPathSegments,@java.util.Map@class).entrySet()"
+                        index="key" item="value"
+                        open="AND (" separator="AND" close=")">
+                        t1.api_path_segments[#{key}] = #{value}
+                      </foreach>
+                      <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.behaviorQueryCondition.apiPathQueryCondition.apiPthLength)">
+                        AND #{query.behaviorQueryCondition.apiPathQueryCondition.apiPthLength} = length(mapKeys(t1.api_path_segments))
+                      </if>
+                    </otherwise>
+                  </choose>
+                </if>
+              </when>
+            </choose>
+          </if>
+        </if>
+      </where>
+      ) t1)
+    </if>
+    <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.isApiAudit)">
+      AND t1.is_api_audit = #{query.isApiAudit}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.userAgent)">
+      AND t1.user_agent = #{query.userAgent}
+    </if>
+    <if test="query.ipDictQuery and (@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipEqSet) or @cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipBetweenSet))">
+      AND
+      <if test="query.ipDictQuery.isReverse">
+        NOT
+      </if>
+      (
+      <foreach collection="query.ipDictQuery.ipEqSet" open="t1.sip IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipEqSet) and @cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipBetweenSet)">
+        OR
+      </if>
+      <foreach collection="query.ipDictQuery.ipBetweenSet" separator="OR" item="i">
+        t1.sip_decimal BETWEEN reinterpretAsUInt128(reverse(IPv6StringToNumOrDefault(#{i.startIp}))) AND reinterpretAsUInt128(reverse(IPv6StringToNumOrDefault(#{i.endIp})))
+      </foreach>
+      )
+    </if>
+    <if test="query.userAgent">
+      AND t1.user_agent = #{query.userAgent}
+    </if>
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.authAppIdQueryConditionList)">
+      <foreach collection="query.authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        (
+        <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+      </foreach>
+    </if>
+    <choose>
+      <when
+        test="query.llmAuditEnable == @com.dbappsecurity.aas.module.audit.log.entity.enums.YesNoEnum@YES">
+        AND 1 = t1.llm_audit_enable
+      </when>
+      <when
+        test="query.llmAuditEnable == @com.dbappsecurity.aas.module.audit.log.entity.enums.YesNoEnum@NO">
+        AND 0 = t1.llm_audit_enable
+      </when>
+    </choose>
+  </sql>
+
+  <sql id="reportRiskBehaviorJoinResAppQueryCondition">
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appStatus)">
+      JOIN t_res_app t2 ON t2.app_id = t1.app_id
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+        <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          <foreach collection="i.appIds" item="iii" open="( t1.app_id IN(" separator="," close="))">
+            #{iii}
+          </foreach>
+          )
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t2.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+        open="AND t2.app_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </if>
+  </sql>
+
+  <sql id="logAuditJoinResAppQueryCondition">
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appId)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appStatus)">
+      JOIN pg.t_res_app_ip_port_relation t2 ON t2.app_ip = t1.dip AND t2.app_port = t1.dport
+      JOIN pg.t_res_app t3 ON t3.app_id = t2.app_id
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appId)">
+        AND t3.app_id = #{query.appId}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+        open="AND t3.app_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </if>
+  </sql>
+  <update id="updateResAppStatisticsHourly">
+    UPDATE t_res_app_hourly_statistics
+    SET app_id = #{toAppId}
+    <where>
+      <foreach collection="fromAppIds" item="i" open="AND app_id IN(" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </update>
+
+  <update id="updateResApiStatisticsHourly">
+    UPDATE t_res_api_hourly_statistics
+    SET api_id = #{toApiId}
+    <where>
+      <foreach collection="fromApiIds" item="i" open="AND api_id IN(" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </update>
+
+  <select id="findLogAuditPage"
+    resultType="com.dbappsecurity.aas.module.audit.log.entity.LogAuditVO">
+    SELECT
+    t1.audit_id AS auditId,
+    t1.llm_audit_enable AS llmAuditEnable
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'eventTime') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.event_time AS eventTime
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'reqUrl') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.is_api_audit AS isApiAudit,
+      t1.http_method AS httpMethod,
+      t1.req_url AS reqUrl
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'from') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.sip AS sip,
+      t1.src_trans_ip AS srcTransIp,
+      t1.sport AS sport,
+      t1.smac AS smac,
+      t1.login_user AS loginUser,
+      t1.user_agent AS userAgent,
+      t1.account_id AS accountId
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'to') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,CASE WHEN (t1.app_id IS NOT NULL AND t1.app_id != 0) THEN dictGetOrNull(dict_res_app_by_app_id, 'app_name', t1.app_id) ELSE dictGetOrNull(dict_res_app, 'app_name', (t1.dip,t1.dport)) END  AS app_name
+      ,CASE WHEN (t1.app_id IS NOT NULL AND t1.app_id != 0) THEN dictGetOrNull(dict_res_app_by_app_id, 'app_domain', t1.app_id) ELSE dictGetOrNull(dict_res_app, 'app_domain', (t1.dip,t1.dport)) END  AS app_domain
+      ,CASE WHEN (t1.app_id IS NOT NULL AND t1.app_id != 0) THEN t1.app_id ELSE dictGetOrNull(dict_res_app, 'app_id', (t1.dip,t1.dport)) END  AS appId,
+--       CASE WHEN t1.api_id != 0 THEN t1.api_id ELSE func_get_api_id(app_id, http_method, api_path_segments) END AS apiId,
+      t1.api_id AS apiId,
+      t1.dip AS dip,
+      t1.dport AS dport,
+      t1.dmac AS dmac,
+      t1.req_domain AS reqDomain
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'info') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.req_line AS reqLine,
+      toJSONString(t1.req_header_all) AS reqHeaderAll,
+      t1.rsp_line AS rspLine,
+      toJSONString(t1.rsp_header_all) AS rspHeaderAll
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'rspSuccess') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.rsp_code AS rspCode,
+      t1.rsp_time AS rspTime,
+      t1.rsp_success AS rspSuccess
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'reqRspDataTagName') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,toJSONString(t1.data_tag_level) AS dataTagLevel,
+      toJSONString(t1.req_data_tag_name_all) AS reqDataTagNameAll,
+      toJSONString(t1.rsp_data_tag_name_all) AS rspDataTagNameAll,
+      t1.data_level AS dataLevel
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'protoApp') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.proto_trans AS protoTrans,
+      t1.proto_app AS protoApp
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'sessionId') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.session_id AS sessionId
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'vlanId') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.vlan_id AS vlanId
+    </if>
+    <if test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'dataTagNameIdRelation') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+    ,toJSONString(t1.data_tag_name_id_relation) AS dataTagNameIdRelationStr
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'ethx') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.ethx AS ethx
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'fileNameList') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,toJSONString(t1.file_name_all) AS fileNameAll,
+      toJSONString(t1.file_id_all) AS fileIdAll
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'fileMd5List') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,toJSONString(t1.file_md5_all) AS fileMd5All
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'httpInfo') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.req_len AS reqLen,
+      t1.req_body AS reqBody,
+      t1.rsp_len AS rspLen,
+      t1.rsp_body AS rspBody,
+      t1.api_sample_display AS apiSampleDisplay,
+      t1.content_type AS contentType,
+      t1.src_ip_domain AS srcIpDomain,
+      t1.dest_ip_domain AS destIpDomain,
+      t1.xff AS xff,
+      t1.llm_req_body,
+      t1.llm_rsp_body,
+      t1.llm_req_len,
+      t1.llm_rsp_len,
+      t1.req_token_num,
+      t1.rsp_token_num
+    </if>
+    <if
+      test="@cn.hutool.core.collection.CollUtil@contains(query.targetFields, 'exts') || @cn.hutool.core.collection.CollUtil@isEmpty(query.targetFields)">
+      ,t1.api_type AS apiType,
+      t1.is_alarm AS isAlarm,
+      t1.tenant_id AS tenantId,
+      t1.ext1 AS ext1,
+      t1.ext2 AS ext2,
+      t1.ext3 AS ext3,
+      t1.ext4 AS ext4,
+      t1.ext5 AS ext5,
+      t1.ext6 AS ext6,
+      toJSONString(t1.ext7) AS ext7
+    </if>
+    FROM log_audit t1
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appStatus)">
+      JOIN pg.t_res_app_ip_port_relation t2 ON t2.app_ip = t1.dip AND t2.app_port = t1.dport
+      JOIN pg.t_res_app t3 ON t3.app_id = t2.app_id
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+        open="AND t3.app_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </if>
+    <where>
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+  </select>
+
+  <select id="getAuditSankey" resultType="com.dbappsecurity.aas.module.audit.log.entity.LogAuditSankeyVo">
+    SELECT
+    t1.login_user,
+    t1.sip,
+    t2.app_name_view AS app_name,
+    t2.app_id,
+    SUM(t1.risk_behavior_num) AS count
+    FROM report_risk_behavior_analyze t1
+    JOIN t_res_app t2 ON t2.app_id = t1.app_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+      AND t2.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t2.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+        <foreach collection="query.apiPathQueryConditionList" open=" AND (" item="i" separator="OR" close=")">
+          <foreach collection="i.resIds" item="apiId" open=" ( t1.api_id IN(" separator="," close="))">
+            #{apiId}
+          </foreach>
+        </foreach>
+      </if>
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY t1.login_user,t1.sip,t2.app_id,t2.app_name_view
+  </select>
+
+  <select id="findRiskBehaviorApiAuditLogCount" resultType="long">
+    SELECT
+      count()
+    FROM log_audit t1
+    <where>
+      <include refid="logAuditPageQueryCondition" />
+    </where>
+  </select>
+
+  <select id="findRiskBehaviorApiList"
+    resultType="com.dbappsecurity.aas.module.audit.log.entity.AuditLogRiskBehaviorApiInfo">
+    SELECT
+    t2.app_id AS appId,
+    t1.http_method apiMethod,
+    req_url apiPath,
+    toJSONString(api_path_segments) apiPathSegments,
+    count() auditLogNum
+    from log_audit t1
+    JOIN pg.t_res_app_ip_port_relation t3 ON t3.app_port = t1.dport AND t3.app_ip = t1.dip
+    JOIN pg.t_res_app t2 ON t2.app_id = t3.app_id
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+      AND t2.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t2.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <where>
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+    group by appId, apiMethod, apiPath, apiPathSegments
+    ORDER BY auditLogNum DESC
+  </select>
+
+  <select id="findRiskBehaviorHeatMap"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorTrendBO">
+    SELECT
+    toUnixTimestamp(formatDateTime(t2.trendTime,'%Y-%m-%d %R:%S')) * 1000 AS trendTime,
+    formatDateTime(t2.trendTime,'%Y-%m-%d') AS trendDate,
+    t2.trendValue
+    FROM (
+    SELECT
+    toStartOfInterval(t1.event_time_fmt, INTERVAL 2 Hour) AS trendTime,
+    count() AS trendValue
+    FROM report_risk_behavior_analyze t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      AND t1.is_api_audit = 1
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (INTERVAL 2 Hour)
+    )t2
+  </select>
+
+  <select id="visitNumTrend"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    toUnixTimestamp(formatDateTime(t2.trend_time,'%Y-%m-%d %H:00:00')) AS trend_time,
+    t2.trend_value
+    FROM (
+    SELECT
+    toStartOfInterval(t1.trend_time_fmt, ${intervalXUnit} ) AS trend_time,
+    sum(trend_value) AS trend_value
+    FROM report_visit_num_trend t1 FINAL
+    <where>
+      <if test="query.startTime">
+        AND t1.trend_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+      </if>
+      <if test="query.endTime">
+        AND t1.trend_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+        <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          <foreach collection="i.appIds" item="iii" open="( t1.app_id IN(" separator="," close="))">
+            #{iii}
+          </foreach>
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+        <foreach collection="query.apiPathQueryConditionList" open=" AND (" item="i" separator="OR" close=")">
+          <foreach collection="i.resIds" item="apiId" open="(t1.api_id IN(" separator="," close="))">
+            #{apiId}
+          </foreach>
+        </foreach>
+      </if>
+    </where>
+    GROUP BY trend_time
+    ORDER BY trend_time WITH FILL STEP (${intervalXUnit})
+    )t2
+  </select>
+
+  <select id="getResAccountDistinctCount" resultType="java.lang.Long">
+    SELECT
+    COUNT(DISTINCT t1.login_user)
+    FROM log_audit t1
+    <where>
+      AND notEmpty(t1.login_user)
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+  </select>
+
+  <select id="getResFileList" resultType="String">
+    SELECT toJSONString(t1.file_id_all)
+    FROM log_audit t1
+    <where>
+      <if test="query.startTime">
+        <!--AND t1.event_time >= #{query.startTime}-->
+        <!-- 分区键 -->
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+      </if>
+      <if test="query.endTime">
+        <!--AND t1.event_time &lt;= #{query.endTime}-->
+        <!-- 分区键 -->
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+      </if>
+      AND 0 &lt; length(t1.file_id_all)
+      <include refid="apiPathQueryCondition" />
+    </where>
+  </select>
+
+  <select id="getDataTagHitDetails" resultType="java.lang.String">
+    SELECT
+    toJSONString(t1.data_tag_hit_details)
+    FROM log_audit t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(auditIdList)">
+        AND
+        <foreach collection="auditIdList" open="t1.audit_id IN (" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+
+  <select id="getFirstEventTime" resultType="java.lang.Long">
+    SELECT COALESCE(MIN(t1.event_time), 0)
+    FROM log_audit t1
+  </select>
+
+  <select id="getLastEventTime" resultType="java.lang.Long">
+    SELECT COALESCE(MAX(t1.event_time), 0)
+    FROM log_audit t1
+  </select>
+
+  <select id="riskBehaviorAnalyzeAppDistribution2"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAppDistributionVO">
+    SELECT
+    count() AS riskBehaviorAppNum,
+    t2.app_id AS riskBehaviorAppId,
+    t2.app_name_view AS riskBehaviorAppName
+    FROM log_audit t1
+    JOIN pg.t_res_app_ip_port_relation t3 ON t3.app_port = t1.dport AND t3.app_ip = t1.dip
+    JOIN pg.t_res_app t2 ON t2.app_id = t3.app_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.audit_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    GROUP BY t2.app_id,riskBehaviorAppName,t2.app_status
+    ORDER BY riskBehaviorAppNum DESC
+  </select>
+
+  <select id="riskBehaviorAnalyzeAppDistribution"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAppDistributionVO">
+    SELECT
+    count() AS riskBehaviorAppNum,
+    t2.app_id AS riskBehaviorAppId,
+    t2.app_name_view AS riskBehaviorAppName,
+    t2.app_status AS riskBehaviorAppStatus
+    FROM log_audit t1
+    JOIN pg.t_res_app_ip_port_relation t3 ON t3.app_port = t1.dport AND t3.app_ip = t1.dip
+    JOIN pg.t_res_app t2 ON t2.app_id = t3.app_id
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+      <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        (
+        <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+      </foreach>
+    </if>
+    <if test="query.appName">
+      AND t2.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t2.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <where>
+      t1.audit_id IN (
+      SELECT
+      arrayJoin(flatten(groupArray(t1.audit_id_all)))
+      FROM log_alarm t1
+      <where>
+        <include refid="analyzeCondition"/>
+      </where>
+      )
+      <include refid="analyzeLinkageCondition"/>
+    </where>
+    GROUP BY t2.app_id, riskBehaviorAppName, t2.app_status
+    ORDER BY riskBehaviorAppNum DESC
+  </select>
+
+  <select id="riskBehaviorAnalyzeIpDistribution2"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorIpDistributionVO">
+    SELECT
+    t2.riskBehaviorIpNum,
+    t2.sip riskBehaviorIpName,
+    t4.sip_region_name riskBehaviorSipRegionName
+    FROM (
+    SELECT
+    count() AS riskBehaviorIpNum,
+    t1.sip,
+    max(t1.audit_id) AS audit_id
+    FROM log_audit t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.audit_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    GROUP BY t1.sip
+    ) t2
+    JOIN log_audit t4 ON t4.audit_id = t2.audit_id
+    ORDER BY riskBehaviorIpNum DESC
+  </select>
+
+  <sql id="analyzeCondition">
+    <if test="query.startTime">
+      AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+    </if>
+    <if test="query.endTime">
+      AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+    </if>
+    AND t1.policy_class = 'behavior'
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorId)">
+      AND (t1.risk_id = #{query.riskBehaviorId}
+        OR (
+        <if test="query.policyBehaviorId">
+          t1.policy_id = #{query.policyBehaviorId}
+        </if>
+        <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.riskBehaviorBodyClass)">
+          <choose>
+            <when
+              test="query.riskBehaviorBodyClass == @com.dbappsecurity.aas.module.risk.behavior.entity.enums.RiskBehaviorBodyClassEnum@IP">
+              AND t1.sip = #{query.riskBehaviorBodyInfoConfig.ip}
+              AND t1.risk_behavior_body_class IN ('ip', 'ipApi')
+            </when>
+            <when
+              test="query.riskBehaviorBodyClass == @com.dbappsecurity.aas.module.risk.behavior.entity.enums.RiskBehaviorBodyClassEnum@ACCOUNT">
+              AND t1.login_user = #{query.riskBehaviorBodyInfoConfig.accountName}
+              AND t1.dip_port = concat(#{query.riskBehaviorBodyInfoConfig.dip}, '_',
+              toString(#{query.riskBehaviorBodyInfoConfig.dport}))
+              AND t1.risk_behavior_body_class IN ('account', 'accountApi')
+            </when>
+            <when
+              test="query.riskBehaviorBodyClass == @com.dbappsecurity.aas.module.risk.behavior.entity.enums.RiskBehaviorBodyClassEnum@DATA_TAG">
+              AND
+              hasAll(mapKeys(t1.data_tag_hit_details),splitByString(',',#{query.riskBehaviorBodyInfoConfig.dataTagNameList}))
+              AND length(t1.data_tag_hit_details) =
+              length(splitByString(',',#{query.riskBehaviorBodyInfoConfig.dataTagNameList}))
+              AND t1.risk_behavior_body_class = 'dataTag'
+            </when>
+          </choose>
+        </if>
+      ))
+    </if>
+  </sql>
+
+  <sql id="reportAnalyzeLinkageCondition">
+    <if test="query.startTime">
+      AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+    </if>
+    <if test="query.endTime">
+      AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+    </if>
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+      <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        <foreach collection="i.appIds" item="iii" open="( t1.app_id IN(" separator="," close="))">
+          #{iii}
+        </foreach>
+        )
+      </foreach>
+    </if>
+    <if test="query.riskBehaviorId">
+      AND t1.risk_behavior_id = #{query.riskBehaviorId}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.userAgent)">
+      AND t1.user_agent = #{query.userAgent}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sip)">
+      AND t1.sip LIKE CONCAT('%',#{query.sip},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sipEq)">
+      AND t1.sip = #{query.sipEq}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUser)">
+      AND t1.login_user LIKE CONCAT('%',#{query.loginUser},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUserEq)">
+      AND t1.login_user = #{query.loginUserEq}
+    </if>
+    <if test="query.ipDictQuery and (@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipEqSet)
+    or @cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipBetweenSet))">
+      AND
+      <if test="query.ipDictQuery.isReverse">
+        NOT
+      </if>
+      (
+      <foreach collection="query.ipDictQuery.ipEqSet" open="t1.sip IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipEqSet)
+      and @cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipBetweenSet)">
+        OR
+      </if>
+      <foreach collection="query.ipDictQuery.ipBetweenSet" separator="OR" item="i">
+        t1.sip_decimal BETWEEN reinterpretAsUInt128(reverse(IPv6StringToNumOrDefault(#{i.startIp}))) AND reinterpretAsUInt128(reverse(IPv6StringToNumOrDefault(#{i.endIp})))
+      </foreach>
+      )
+    </if>
+  </sql>
+
+  <sql id="analyzeLinkageCondition">
+    <if test="query.startTime">
+      AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+    </if>
+    <if test="query.endTime">
+      AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+    </if>
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+      <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        (
+        <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.userAgent)">
+      AND t1.user_agent = #{query.userAgent}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sip)">
+      AND t1.sip LIKE CONCAT('%',#{query.sip},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sipEq)">
+      AND t1.sip = #{query.sipEq}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUser)">
+      AND t1.login_user LIKE CONCAT('%',#{query.loginUser},'%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUserEq)">
+      AND t1.login_user = #{query.loginUserEq}
+    </if>
+    <if test="query.ipDictQuery and (@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipEqSet)
+    or @cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipBetweenSet))">
+      AND
+      <if test="query.ipDictQuery.isReverse">
+        NOT
+      </if>
+      (
+      <foreach collection="query.ipDictQuery.ipEqSet" open="t1.sip IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipEqSet)
+      and @cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.ipDictQuery.ipBetweenSet)">
+        OR
+      </if>
+      <foreach collection="query.ipDictQuery.ipBetweenSet" separator="OR" item="i">
+        t1.sip_decimal BETWEEN reinterpretAsUInt128(reverse(IPv6StringToNumOrDefault(#{i.startIp}))) AND reinterpretAsUInt128(reverse(IPv6StringToNumOrDefault(#{i.endIp})))
+      </foreach>
+      )
+    </if>
+  </sql>
+
+  <select id="riskBehaviorAnalyzeIpDistribution"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorIpDistributionVO">
+    SELECT
+    t3.*
+    FROM (
+    SELECT
+    t1.sip AS risk_behavior_ip_name,
+    SUM(t1.risk_behavior_num) AS risk_behavior_ip_num,
+    dictGetOrDefault('dict_ip_cidr', 'ip_dict_name', tuple(toIPv4(t1.sip)),'互联网') AS risk_behavior_security_domain,
+    argMax(t1.sip_region_name,t1.create_time) AS risk_behavior_sip_region_name
+    FROM report_risk_behavior_analyze t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      AND t1.is_ipv4 = 1
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY t1.sip
+
+    UNION ALL
+
+    SELECT
+    t1.sip AS risk_behavior_ip_name,
+    SUM(t1.risk_behavior_num) AS risk_behavior_ip_num,
+    dictGetOrDefault('dict_ip_cidr', 'ip_dict_name', tuple(toIPv6(t1.sip)),'互联网') AS risk_behavior_security_domain,
+    argMax(t1.sip_region_name,t1.create_time) AS risk_behavior_sip_region_name
+    FROM report_risk_behavior_analyze t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      AND t1.is_ipv4 = 0
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY t1.sip
+    ) t3
+    ORDER BY t3.risk_behavior_ip_num DESC
+  </select>
+
+  <select id="findRiskBehaviorIpPortRelationList"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorIpPortRelation">
+    SELECT
+    t1.app_id appId,
+    t1.dip appIp,
+    t1.dport appPort
+    FROM log_audit t1
+    <where>
+      t1.audit_id IN (
+      SELECT
+      arrayJoin(flatten(groupArray(t1.audit_id_all)))
+      FROM log_alarm t1
+      <where>
+        <include refid="analyzeCondition"/>
+      </where>
+      )
+    </where>
+    GROUP BY appId, appIp, appPort
+  </select>
+
+  <select id="findLogAuditSipRegionNameById" resultType="string">
+    select sip_region_name
+    from log_audit
+    where audit_id = #{auditId}
+  </select>
+
+  <select id="riskBehaviorAnalyzeAccountDistribution2"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAccountDistributionVO">
+    SELECT
+    count() AS riskBehaviorAccountNum,
+    t1.login_user AS riskBehaviorAccountName,
+    t1.dip AS dip,
+    t1.dport AS dport,
+    dictGetOrNull(dict_res_app, 'app_id', (t1.dip, t1.dport)) AS appId
+    FROM log_audit t1
+    <where>
+      AND 0 = empty(trimBoth(t1.login_user))
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.audit_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    GROUP BY riskBehaviorAccountName,dip,dport
+    ORDER BY riskBehaviorAccountNum DESC
+  </select>
+
+  <select id="riskBehaviorAnalyzeAccountDistribution"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAccountDistributionVO">
+    SELECT
+    t1.login_user AS risk_behavior_account_name,
+    SUM(t1.risk_behavior_num) AS risk_behaivor_account_num,
+    t1.app_id
+    FROM report_risk_behavior_analyze t1 FINAL
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      AND 0 = empty(trimBoth(t1.login_user))
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY t1.login_user,app_id
+  </select>
+
+  <select id="riskBehaviorAnalyzeUserAgentDistribution2"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorUADistributionVO">
+    SELECT
+    count() AS riskBehaviorUANum,
+    t1.user_agent AS riskBehaviorUAName
+    FROM log_audit t1
+    <where>
+      AND 0 = empty(trimBoth(t1.user_agent))
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+        <foreach collection="ids" open="AND t1.audit_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    GROUP BY riskBehaviorUAName
+    ORDER BY riskBehaviorUANum DESC
+  </select>
+
+  <select id="riskBehaviorAnalyzeUserAgentDistributionForHengnao"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorUADistributionVO">
+    SELECT
+      count() AS riskBehaviorUANum,
+      t1.user_agent AS riskBehaviorUAName
+    FROM log_audit t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      <if test="query.startTime">
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+      </if>
+      <if test="query.endTime">
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+      </if>
+      AND 0 = empty(trimBoth(t1.user_agent))
+      AND t1.audit_id IN (
+      SELECT
+        arrayJoin(flatten(groupArray(t1.audit_id_all)))
+      FROM log_alarm t1
+      <where>
+        <include refid="analyzeCondition"/>
+      </where>
+      )
+    </where>
+    GROUP BY riskBehaviorUAName
+    ORDER BY riskBehaviorUANum DESC
+  </select>
+
+  <select id="riskBehaviorAnalyzeUserAgentDistribution"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorUADistributionVO">
+    SELECT
+    t1.user_agent AS riskBehaviorUAName,
+    SUM(t1.risk_behavior_num) AS riskBehaviorUANum
+    FROM report_risk_behavior_analyze t1 FINAL
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      AND 0 = empty(trimBoth(t1.user_agent))
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY riskBehaviorUAName
+    ORDER BY riskBehaviorUANum DESC
+  </select>
+
+  <select id="riskBehaviorUserPortraitDownloadFileNumTrendList"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT toUnixTimestamp(formatDateTime(t2.trendTime, '%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (SELECT toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    sum(coalesce(t1.file_download_num,0)) AS trendValue
+    FROM report_risk_behavior_analyze t1 FINAL
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition" />
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})) t2
+  </select>
+
+  <select id="riskBehaviorUserPortraitUploadFileNumTrendList"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT toUnixTimestamp(formatDateTime(t2.trendTime, '%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (SELECT toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    sum(coalesce(t1.file_upload_num,0)) AS trendValue
+    FROM report_risk_behavior_analyze t1 FINAL
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition" />
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})) t2
+  </select>
+
+  <select id="riskBehaviorUserPortraitVisitNumTrendList"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT toUnixTimestamp(formatDateTime(t2.trendTime, '%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (SELECT toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    SUM(coalesce(t1.risk_behavior_num,0)) AS trendValue
+    FROM report_risk_behavior_analyze t1 FINAL
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition" />
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})) t2
+  </select>
+
+  <select id="riskBehaviorUserPortraitDataTagNumList"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT toUnixTimestamp(formatDateTime(t2.trendTime, '%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (
+    SELECT toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    sum(coalesce(t1.data_tag_num,0)) AS trendValue
+    FROM report_risk_behavior_analyze t1 FINAL
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition" />
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})) t2
+  </select>
+
+  <select id="riskBehaviorAnalyzeApiDistribution"
+    resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorApiDistributionVO">
+    WITH report_risk_behavior_analyze_api_distribution_agg AS (
+    SELECT SUM(t1.risk_behavior_api_visit_num) AS risk_behavior_api_visit_num,
+    t1.api_id,
+    t1.dip,
+    t1.dport
+    FROM report_risk_behavior_analyze_api_distribution t1
+    <where>
+      <if test="query.startTime">
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+      </if>
+      <if test="query.endTime">
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+      </if>
+      <if test="query.riskBehaviorId">
+        AND t1.risk_behavior_id = #{query.riskBehaviorId}
+      </if>
+    </where>
+    GROUP BY t1.api_id, t1.dip, t1.dport
+    ),
+    report_risk_behavior_analyze_api_distribution_agg_agg AS (
+    SELECT
+    t2.risk_behavior_api_visit_num,
+    t2.dip,
+    t2.dport,
+    t1.api_method,
+    t1.api_path
+    FROM t_res_api t1
+    JOIN report_risk_behavior_analyze_api_distribution_agg t2 ON t2.api_id = t1.api_id
+
+    UNION ALL
+
+    SELECT
+    t1.risk_behavior_api_visit_num,
+    t1.dip,
+    t1.dport,
+    dictGetOrNull(dict_res_api_by_api_id,'api_method',t1.api_id) AS api_method,
+    dictGetOrNull(dict_res_api_by_api_id,'api_path',t1.api_id) AS api_path
+    FROM report_risk_behavior_analyze_api_distribution_agg t1
+    WHERE (SELECT COUNT(*) FROM report_risk_behavior_analyze_api_distribution_agg) > 0
+    AND EXISTS ( SELECT t2.src_api_id FROM pg.t_res_api_merge_log t2 WHERE t2.src_api_id = t1.api_id)
+    AND NOT EXISTS ( SELECT t2.api_id FROM t_res_api t2 WHERE t2.api_id = t1.api_id)
+    )
+    SELECT
+    SUM(t1.risk_behavior_api_visit_num) AS risk_behavior_api_num,
+    t1.dip,
+    t1.dport,
+    concat(t1.api_method,' ',t1.api_path) AS risk_behavior_api
+    FROM report_risk_behavior_analyze_api_distribution_agg_agg t1
+    GROUP BY t1.dip, t1.dport,risk_behavior_api
+  </select>
+
+  <resultMap id="getSecondaryPackagingVOListResultMap"
+    type="com.dbappsecurity.aas.module.risk.behavior.entity.SecondaryPackagingVO">
+    <result column="secondaryPackingKey" property="secondaryPackingKey" jdbcType="VARCHAR"/>
+    <result column="sip" property="sip" jdbcType="VARCHAR"/>
+    <result column="apiMethod" property="apiMethod" jdbcType="VARCHAR"/>
+    <result column="apiUrl" property="apiUrl" jdbcType="VARCHAR"/>
+    <result column="appDomain" property="appDomain" jdbcType="VARCHAR"/>
+    <result column="dip" property="dip" jdbcType="VARCHAR"/>
+    <result column="dport" property="dport" jdbcType="INTEGER"/>
+    <result column="loginUser" property="loginUser" jdbcType="VARCHAR"/>
+    <result column="apiVisitNum" property="apiVisitNum" jdbcType="INTEGER"/>
+    <result column="intersectionDataTagHitDetails" property="intersectionDataTagHitDetails" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.IntersectionDataTagHitDetailsTypeHandler"/>
+  </resultMap>
+
+  <select id="getSecondaryPackagingVOList"
+    resultMap="getSecondaryPackagingVOListResultMap">
+    WITH alarm_audit_relate_with_api_url AS (
+      SELECT
+      t2.alarm_id,
+      t2.risk_id,
+      t1.audit_id,
+      t1.sip,
+      t1.http_method,
+      if(api.api_path IS NOT NULL AND api.api_path != '', api.api_path, dictGetOrNull(dict_res_api_by_api_id,'api_path',t1.api_id)) AS api_url,
+      t1.req_domain,
+      t1.dip,
+      t1.dport,
+      t1.login_user,
+      t1.data_tag_hit_details
+    FROM log_audit t1
+    INNER JOIN (
+      SELECT
+        t1.alarm_id,
+        t1.risk_id,
+        arrayJoin(t1.audit_id_all) AS audit_id
+      FROM log_alarm t1
+      <where>
+        AND policy_class = 'behavior'
+        <if test="query.startTime">
+          AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{query.startTime}, 'Int64'))
+        </if>
+        <if test="query.endTime">
+          AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{query.endTime}, 'Int64'))
+        </if>
+        <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.riskBehaviorId)">
+          AND t1.risk_id = #{query.riskBehaviorId}
+        </if>
+      </where>
+    ) t2 ON t2.audit_id = t1.audit_id
+    LEFT JOIN t_res_api api ON api.api_id = t1.api_id
+    WHERE t1.is_api_audit = 1
+    AND (
+      (api.api_id IS NOT NULL)
+      OR
+      (EXISTS(SELECT t2.src_api_id FROM pg.t_res_api_merge_log t2 WHERE t2.src_api_id = t1.api_id))
+      )
+      ORDER BY t2.alarm_id,t1.audit_id
+    )
+
+    SELECT
+      t2.secondary_packing_key AS secondaryPackingKey,
+      t1.sip,
+      t1.http_method AS apiMethod,
+      t1.api_url AS apiUrl,
+      t1.req_domain AS appDomain,
+      t1.dip,
+      t1.dport,
+      t1.login_user AS loginUser,
+      toJSONString(mapApply((k,v)->(k,arrayDistinct(arrayFlatten(v))),groupArrayMap(data_tag_hit_details))) AS intersectionDataTagHitDetails,
+      COUNT() AS apiVisitNum
+    FROM alarm_audit_relate_with_api_url t1
+    JOIN (
+      SELECT
+      t1.alarm_id,
+      arrayStringConcat(array_agg(concat(t1.sip,'-',t1.http_method,'-',t1.api_url,'-',t1.req_domain,'-',t1.dip,'-',t1.dport,'-',t1.login_user)),';') AS secondary_packing_key
+      FROM alarm_audit_relate_with_api_url t1 GROUP BY t1.alarm_id
+    ) t2 ON t2.alarm_id = t1.alarm_id
+    GROUP BY t2.secondary_packing_key,t1.sip, t1.http_method,t1.api_url, t1.req_domain, t1.dip, t1.dport, t1.login_user
+  </select>
+
+  <select id="getResApiDistinctCount" resultType="long">
+    SELECT
+    countDistinct(dictGetOrNull(dict_res_app, 'app_id', (t1.dip, t1.dport)), t1.http_method, t1.api_path_segments)
+    FROM log_audit t1
+    WHERE t1.is_api_audit = 1
+    <include refid="logAuditPageQueryCondition"/>
+  </select>
+
+  <select id="findRspCodeByApiId" resultType="string">
+    SELECT
+    rsp_code
+    FROM
+    log_audit t1
+    <where>
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+    GROUP BY rsp_code
+    ORDER BY rsp_code
+  </select>
+
+  <select id="findSipByApiId" resultType="string">
+    SELECT
+    sip
+    FROM
+    log_audit t1
+    <where>
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+    GROUP BY sip
+  </select>
+
+  <select id="findDataOutTotalAndFlow"
+    resultType="com.dbappsecurity.aas.module.aidsc.datastatistics.entity.DataOutSecurityMonitor">
+    SELECT
+    COUNT(1) AS dataOutTotal,
+    sum(byteSize(rsp_body) + byteSize(req_body)) AS dataOutFlow
+    FROM
+    log_audit t1
+    where
+    is_depart_security_domain = 1
+    <!-- AND t1.event_time >= #{startTime} -->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+    <!-- AND t1.event_time &lt; #{endTime} -->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+  </select>
+
+  <select id="findSensitiveTagDataOut" resultType="string">
+    SELECT
+    toJSONString(data_tag_hit_details)
+    from
+    log_audit t1
+    where
+    <!-- TODO:将来确认此字段的区分度如何，考虑加 minmax 索引 -->
+    is_depart_security_domain = 1
+    <!--AND t1.event_time >= #{startTime}-->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+    <!--AND t1.event_time &lt; #{endTime}-->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+    <!-- TODO: 将来确认此表达式使用频率如何，考虑加set(0)索引 -->
+    AND notEmpty(data_tag_level)
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(dataTagName)">
+      AND hasAny(mapKeys(data_tag_level), splitByChar(',', #{dataTagName}))
+    </if>
+  </select>
+
+  <select id="findDataOutAreaBOList"
+    resultType="com.dbappsecurity.aas.module.aidsc.datastatistics.entity.DataOutAreaBO">
+    SELECT
+    is_dip_abroad isDipAbroad,
+    dip_region_name dipRegionName,
+    count(*) dataOutTotal,
+    sum(byteSize(rsp_body)) dataOutFlow
+    from log_audit t1
+    <!-- TODO:将来确认此字段的区分度如何，考虑加 minmax 索引 -->
+    where is_cross_region = 1
+    <!--AND t1.event_time >= #{startTime}-->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+    <!--AND t1.event_time &lt; #{endTime}-->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+    group by is_dip_abroad, dip_region_name
+  </select>
+
+  <select id="findDataOutProtocol"
+    resultType="com.dbappsecurity.aas.module.aidsc.datastatistics.entity.DataOutProtocolBean">
+    select
+    proto_app protocolType,
+    count(*) num
+    from log_audit t1
+    where is_depart_security_domain = 1
+    <!--AND t1.event_time >= #{startTime}-->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+    <!--AND t1.event_time &lt; #{endTime}-->
+    <!-- 分区键 -->
+    AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+    group by proto_app
+  </select>
+
+  <select id="auditLogTrends" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    toUnixTimestamp(formatDateTime(t2.trendTime,'%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (
+    SELECT toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    count() AS trendValue
+    FROM log_audit t1
+    <where>
+      <if test="startTime">
+        <!-- 分区键 -->
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+      </if>
+      <if test="endTime">
+        <!-- 分区键 -->
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+      </if>
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})
+    ) t2
+  </select>
+
+  <select id="riskBehaviorAnalyzeAppStatusSelect" resultType="java.lang.String">
+    SELECT
+    DISTINCT t2.app_status
+    FROM report_risk_behavior_analyze t1
+    JOIN t_res_app t2 ON t2.app_id = t1.app_id
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+      <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        <foreach collection="i.appIds" item="iii" open="( t2.app_id IN(" separator="," close="))">
+          #{iii}
+        </foreach>
+        )
+      </foreach>
+    </if>
+    <if test="query.appName">
+      AND t2.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t2.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+  </select>
+
+  <select id="riskBehaviorAnalyzeIpSelect" resultType="java.lang.String">
+    SELECT
+    DISTINCT t1.sip
+    FROM report_risk_behavior_analyze t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+  </select>
+  <select id="riskBehaviorAnalyzeAuditIdAllFlattenList" resultType="java.lang.String">
+    SELECT
+    t1.audit_id
+    FROM log_audit t1
+    <include refid="logAuditJoinResAppQueryCondition"/>
+    <where>
+      t1.audit_id IN (
+      SELECT
+      arrayJoin(flatten(groupArray(t1.audit_id_all)))
+      FROM log_alarm t1
+      <where>
+        <include refid="analyzeCondition"/>
+      </where>
+      )
+      <include refid="analyzeLinkageCondition"/>
+    </where>
+  </select>
+  <select id="exportAuditLogPages"
+          resultType="com.dbappsecurity.aas.module.audit.log.entity.LogAuditExportVO">
+    SELECT t1.event_time_fmt,
+    t1.http_method,
+    substr(t1.req_url, 1, 1000) AS req_url,
+    dictGetOrNull(dict_res_app, 'app_name', (t1.dip, t1.dport)) AS app_name,
+    t1.dip, t1.dport,
+    t1.sip,
+    t1.sport,
+    t1.ethx,
+    t1.session_id,
+    t1.rsp_time,
+    substr(t1.req_line, 1, 1000) AS req_line,
+    substr(t1.rsp_line, 1, 1000) AS rsp_line,
+    toJSONString(req_header_all) AS req_header_all,
+    toJSONString(rsp_header_all) AS rsp_header_all,
+    toJSONString(arraySlice(req_data_tag_name_all,1,1000)) AS req_data_tag_name_all,
+    toJSONString(arraySlice(t1.rsp_data_tag_name_all,1,1000)) AS rsp_data_tag_name_all,
+    CASE
+    WHEN t1.rsp_success = 1 THEN '成功'
+    ELSE '失败' END AS rsp_success,
+    t1.proto_app,
+    toJSONString(arraySlice(t1.file_name_all,1,1000)) AS file_name_all,
+    toJSONString(arraySlice(t1.file_md5_all,1,1000)) AS file_md5_all,
+    t1.vlan_id,
+    t1.audit_id,
+    substr(t1.req_body,1,5000) AS req_body,
+    substr(t1.rsp_body,1,5000) AS rsp_body
+    FROM log_audit t1
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appStatus)">
+      JOIN pg.t_res_app_ip_port_relation t2 ON t2.app_ip = t1.dip AND t2.app_port = t1.dport
+      JOIN pg.t_res_app t3 ON t3.app_id = t2.app_id
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+        open="AND t3.app_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </if>
+    <where>
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+  </select>
+
+  <resultMap id="resApiStatisticsAggBOResultMap" type="com.dbappsecurity.aas.module.resources.entity.ResApiStatisticsAggBO">
+    <result column="app_id" property="appId" jdbcType="BIGINT"/>
+    <result column="dip" property="dip" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="http_method" property="httpMethod" jdbcType="VARCHAR"/>
+    <result column="api_path" property="apiPath" jdbcType="VARCHAR"/>
+    <result column="api_path_segments" property="apiPathSegments" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ApiPathSegmentsTypeHandler"/>
+    <result column="req_data_tag_name" property="reqDataTagName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_data_tag_name" property="rspDataTagName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="last_active_time" property="lastActiveTime" jdbcType="BIGINT"/>
+    <result column="api_type" property="apiType" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="api_type_id" property="apiTypeId" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="api_visit_num" property="apiVisitNum" jdbcType="INTEGER"/>
+    <result column="content_type" property="apiContentType" jdbcType="VARCHAR"
+    typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="sip" property="sip" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_code" property="rspCode" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_success" property="rspSuccess" jdbcType="INTEGER"/>
+    <result column="data_tag_hit_details" property="dataTagHitDetails" jdbcType="VARCHAR"
+    typeHandler="com.dbappsecurity.aas.module.resources.entity.json.MapStrListStrTypeHandler"/>
+    <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+  </resultMap>
+
+  <select id="execResApiStatisticsStreamingAggByCursorRange" fetchSize="5000" resultSetType="FORWARD_ONLY"
+  resultMap="resApiStatisticsAggBOResultMap">
+    SELECT
+    app_id,
+    toJSONString(groupUniqArray(dip)) AS dip,
+    http_method,
+    api_path,
+    toJSONString(api_path_segments) AS api_path_segments,
+    toJSONString(groupUniqArrayArray(req_data_tag_name_all)) AS req_data_tag_name,
+    toJSONString(groupUniqArrayArray(rsp_data_tag_name_all)) AS rsp_data_tag_name,
+    max(event_time) AS last_active_time,
+    toJSONString(arrayFilter(x-> notEmpty(x),groupUniqArrayArray(splitByString(',',api_type)))) AS api_type,
+    toJSONString(arrayFilter(x-> notEmpty(x),groupUniqArrayArray(splitByString(',',api_type_id)))) AS api_type_id,
+    countIf(proto_app != 'websocket') AS api_visit_num,
+    toJSONString(arrayFilter(x-> notEmpty(x),groupUniqArrayArray(splitByString(';', content_type)))) AS content_type,
+    toJSONString(groupUniqArray(sip)) AS sip,
+    toJSONString(groupUniqArray(rsp_code)) AS rsp_code,
+    max(rsp_success) AS rsp_success,
+    toJSONString(groupUniqArrayArrayMap(data_tag_hit_details)) AS data_tag_hit_details,
+    max(create_time) AS create_time
+    FROM log_audit t1
+    <where>
+      <if test="startCursor">
+        AND t1.create_time > #{startCursor}
+      </if>
+      <if test="endCursor">
+        AND t1.create_time &lt;= #{endCursor}
+      </if>
+      AND is_api_audit = 1
+      AND proto_app IN('http','websocket','http2/grpc','http2')
+    </where>
+    GROUP BY http_method,api_path,api_path_segments,app_id
+    ORDER BY create_time SETTINGS http_send_timeout = 3600
+  </select>
+
+  <resultMap id="resUrlStatisticsAggBOResultMap" type="com.dbappsecurity.aas.module.resources.entity.ResUrlStatisticsAggBO">
+    <result column="app_id" property="appId" jdbcType="BIGINT"/>
+    <result column="dip" property="dip" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="http_method" property="httpMethod" jdbcType="VARCHAR"/>
+    <result column="url_path" property="urlPath" jdbcType="VARCHAR"/>
+    <result column="url_path_segments" property="urlPathSegments" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ApiPathSegmentsTypeHandler"/>
+    <result column="req_data_tag_name" property="reqDataTagName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_data_tag_name" property="rspDataTagName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="last_active_time" property="lastActiveTime" jdbcType="BIGINT"/>
+    <result column="url_type" property="urlType" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="url_visit_num" property="urlVisitNum" jdbcType="INTEGER"/>
+    <result column="content_type" property="urlContentType" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="sip" property="sip" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_code" property="rspCode" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_success" property="rspSuccess" jdbcType="INTEGER"/>
+    <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+  </resultMap>
+
+  <select id="execResUrlStatisticsStreamingAggByCursorRange" fetchSize="5000" resultSetType="FORWARD_ONLY"
+    resultMap="resUrlStatisticsAggBOResultMap">
+    SELECT
+    app_id,
+    toJSONString(groupUniqArray(dip)) AS dip,
+    http_method,
+    api_path AS url_path,
+    toJSONString(api_path_segments) AS url_path_segments,
+    toJSONString(groupUniqArrayArray(req_data_tag_name_all)) AS req_data_tag_name,
+    toJSONString(groupUniqArrayArray(rsp_data_tag_name_all)) AS rsp_data_tag_name,
+    max(event_time) AS last_active_time,
+    toJSONString(arrayFilter(x-> notEmpty(x),groupUniqArrayArray(splitByString(',',api_type)))) AS url_type,
+    countIf(proto_app != 'websocket') AS url_visit_num,
+    toJSONString(arrayFilter(x-> notEmpty(x),groupUniqArrayArray(splitByString(';', content_type)))) AS content_type,
+    toJSONString(groupUniqArray(sip)) AS sip,
+    toJSONString(groupUniqArray(rsp_code)) AS rsp_code,
+    max(rsp_success) AS rsp_success,
+    max(create_time) AS create_time
+    FROM log_audit t1
+    <where>
+      <if test="startCursor">
+        AND t1.create_time > #{startCursor}
+      </if>
+      <if test="endCursor">
+        AND t1.create_time &lt;= #{endCursor}
+      </if>
+      AND is_api_audit = 0
+      AND proto_app IN('http','websocket','http2/grpc','http2')
+    </where>
+    GROUP BY http_method,api_path,api_path_segments,app_id
+    ORDER BY create_time SETTINGS http_send_timeout = 3600
+  </select>
+
+  <resultMap id="resAppStatisticsAggBOResultMap" type="com.dbappsecurity.aas.module.resources.entity.ResAppStatisticsAggBO">
+    <result column="app_id" property="appId" jdbcType="BIGINT"/>
+    <result column="dip" property="dip" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="dip_port" property="dipPort" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="app_name" property="appName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="req_data_tag_name" property="reqDataTagName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_data_tag_name" property="rspDataTagName" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="protoApp" property="protoApp" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="app_domain" property="appDomain" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="last_active_time" property="lastActiveTime" jdbcType="BIGINT"/>
+    <result column="app_visit_num" property="appVisitNum" jdbcType="INTEGER"/>
+    <result column="sip" property="sip" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"/>
+    <result column="rsp_success" property="rspSuccess" jdbcType="INTEGER"/>
+    <result column="is_depart_frontier" property="isDepartFrontier" jdbcType="BIGINT"/>
+    <result column="is_depart_security_domain" property="isDepartSecurityDomain" jdbcType="BIGINT"/>
+    <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+  </resultMap>
+
+  <select id="execResAppStatisticsStreamingAggByCursorRange"  fetchSize="5000" resultSetType="FORWARD_ONLY"
+  resultMap="resAppStatisticsAggBOResultMap">
+    SELECT
+    app_id AS app_id,
+    toJSONString(groupUniqArray(dip)) AS dip,
+    toJSONString(groupUniqArray(dip_port)) AS dip_port,
+    toJSONString(arrayFilter(x->notEmpty(x),groupUniqArray(app_name))) AS app_name,
+    toJSONString(groupUniqArrayArray(req_data_tag_name_all)) AS req_data_tag_name,
+    toJSONString(groupUniqArrayArray(rsp_data_tag_name_all)) AS rsp_data_tag_name,
+    toJSONString(arrayFilter(x->notEmpty(x),groupUniqArrayArray(splitByString(',',proto_app)))) AS protoApp,
+    toJSONString(arrayFilter(x->notEmpty(x),groupUniqArray(req_domain))) AS app_domain,
+    toJSONString(groupUniqArray(sip)) AS sip,
+    countIf(proto_app != 'websocket') AS app_visit_num,
+    max(event_time) AS last_active_time,
+    max(rsp_success) AS rsp_success,
+    max(event_time*10+is_depart_frontier) AS is_depart_frontier,
+    max(event_time*10+is_depart_security_domain) AS is_depart_security_domain,
+    max(create_time) AS create_time
+    FROM log_audit t1
+    <where>
+      <if test="startCursor">
+        AND t1.create_time > #{startCursor}
+      </if>
+      <if test="endCursor">
+        AND t1.create_time &lt;= #{endCursor}
+      </if>
+    </where>
+    GROUP BY app_id
+    ORDER BY create_time SETTINGS http_send_timeout = 3600
+  </select>
+  <select id="resAppProtoAppDistribution"
+          resultType="com.dbappsecurity.aas.module.resources.entity.chart.ResAppChart">
+    SELECT DISTINCT t1.proto_app AS protoApp,
+                    COUNT(1) AS count
+    FROM log_audit t1
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)
+    or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appStatus)">
+      JOIN pg.t_res_app_ip_port_relation t2 ON t2.app_ip = t1.dip AND t2.app_port = t1.dport
+      JOIN pg.t_res_app t3 ON t3.app_id = t2.app_id
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+        AND t3.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+        open="AND t3.app_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </if>
+    <where>
+      <include refid="logAuditPageQueryCondition"/>
+    </where>
+    GROUP BY t1.proto_app
+  </select>
+
+  <select id="getResAppStatisticsAggByHour" resultType="com.dbappsecurity.aas.module.resources.entity.ResApp">
+    SELECT
+      DISTINCT agg.app_id AS app_id,
+      multiIf(agg.app_name != '', agg.app_name, COALESCE(existing.app_name, '')) AS app_name,
+      arrayToBraceString(arrayDistinct(arrayConcat(agg.app_ip_port, existing.app_ip_port))) AS app_ip_port,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.req_data_tag_name, existing.req_data_tag_name))), ',') AS req_data_tag_name,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.rsp_data_tag_name, existing.rsp_data_tag_name))), ',') AS rsp_data_tag_name,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.app_src_domain, existing.app_src_domain))), ',') AS app_src_domain,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.app_dest_domain, existing.app_dest_domain))), ',') AS app_dest_domain,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.proto_app, existing.proto_app))), ',') AS proto_app,
+      CASE
+        WHEN agg.last_active_time > existing.last_active_time
+          THEN agg.last_active_time
+        ELSE COALESCE(existing.last_active_time, agg.last_active_time)
+        END as last_active_time,
+      agg.app_visit_num + COALESCE(existing.app_visit_num, 0) as app_visit_num,
+      multiIf(agg.is_depart_frontier = 1, 1, COALESCE(existing.is_depart_frontier, 0)) AS is_depart_frontier,
+      multiIf(agg.is_depart_security_domain = 1, 1, COALESCE(existing.is_depart_security_domain, 0)) AS is_depart_security_domain,
+      multiIf(COALESCE(existing.is_scanning_assets, 1) = 0, 0, agg.is_scanning_assets) AS is_scanning_assets
+    FROM
+      (SELECT
+         app_id AS app_id,
+         any(COALESCE(app_name, '')) app_name,
+         groupUniqArrayArray(app_ip_port) as app_ip_port,
+         groupUniqArrayArray(req_data_tag_name) AS req_data_tag_name,
+         groupUniqArrayArray(rsp_data_tag_name) AS rsp_data_tag_name,
+         groupUniqArrayArray(app_src_domain) AS app_src_domain,
+         groupUniqArrayArray(app_dest_domain) AS app_dest_domain,
+         sum(app_visit_num) AS app_visit_num,
+         groupUniqArrayArray(proto_app) AS proto_app,
+         max(last_active_time) AS last_active_time,
+         min(is_scanning_assets) AS is_scanning_assets,
+         max(is_depart_frontier) AS is_depart_frontier,
+         max(is_depart_security_domain) AS is_depart_security_domain
+       FROM t_res_app_hourly_statistics FINAL
+       where statistic_hour = toStartOfHour(now()-INTERVAL 1 HOUR)
+       GROUP BY app_id) AS agg
+    JOIN t_res_app existing ON agg.app_id = existing.app_id
+  </select>
+
+  <select id="getResApiStatisticsAggByHour" resultType="com.dbappsecurity.aas.module.resources.entity.ResApi">
+    SELECT
+      DISTINCT agg.api_id AS api_id,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.req_data_tag_name, existing.req_data_tag_name))), ',') AS req_data_tag_name,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.rsp_data_tag_name, existing.rsp_data_tag_name))), ',') AS rsp_data_tag_name,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.api_src_domain, existing.api_src_domain))), ',') AS api_src_domain,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.api_dest_domain, existing.api_dest_domain))), ',') AS api_dest_domain,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.api_type, existing.api_type))), ',') AS api_type,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(agg.api_content_type, existing.api_content_type))), ',') AS api_content_type,
+      CASE
+        WHEN agg.last_active_time > existing.last_active_time
+          THEN agg.last_active_time
+        ELSE COALESCE(existing.last_active_time, agg.last_active_time)
+        END as last_active_time,
+      agg.api_visit_num + COALESCE(existing.api_visit_num, 0) as api_visit_num,
+      multiIf(agg.is_depart_frontier = 1, 1, COALESCE(existing.is_depart_frontier, 0)) AS is_depart_frontier,
+      multiIf(agg.is_depart_security_domain = 1, 1, COALESCE(existing.is_depart_security_domain, 0)) AS is_depart_security_domain,
+      multiIf(COALESCE(existing.is_scanning_assets, 1) = 0, 0, agg.is_scanning_assets) AS is_scanning_assets,
+      update_time AS update_time
+    FROM
+      (SELECT
+         api_id AS api_id,
+         groupUniqArrayArray(req_data_tag_name) AS req_data_tag_name,
+         groupUniqArrayArray(rsp_data_tag_name) AS rsp_data_tag_name,
+         groupUniqArrayArray(api_dest_domain) AS api_dest_domain,
+         groupUniqArrayArray(api_src_domain) AS api_src_domain,
+         sum(api_visit_num) AS api_visit_num,
+         groupUniqArrayArray(api_type) AS api_type,
+         groupUniqArrayArray(api_content_type) AS api_content_type,
+         max(last_active_time) AS last_active_time,
+         min(is_scanning_assets) AS is_scanning_assets,
+         max(is_depart_frontier) AS is_depart_frontier,
+         max(is_depart_security_domain) AS is_depart_security_domain,
+         max(update_time) as update_time
+       FROM t_res_api_hourly_statistics FINAL
+       where statistic_hour = toStartOfHour(now() - INTERVAL 1 HOUR)
+       GROUP BY api_id) AS agg
+    JOIN t_res_api existing ON agg.api_id = existing.api_id
+  </select>
+
+  <select id="getResApiOriginDataStatisticsAggByHour" resultType="com.dbappsecurity.aas.module.resources.entity.ResApiOriginData">
+    SELECT
+      t1.api_id AS api_id,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(t1.sip, t2.sip))), ',') AS sip,
+      arrayStringConcat(arrayFilter(x -> notEmpty(x), arrayDistinct(arrayConcat(t1.rsp_code, t2.rsp_code))), ',') AS rsp_code
+    FROM t_res_api_origin_data_hourly_statistics t1
+    LEFT JOIN t_res_api_origin_data t2 ON t1.api_id = t2.api_id
+    WHERE statistic_hour = toStartOfHour(now() - INTERVAL 1 HOUR)
+  </select>
+
+  <resultMap id="dataTagHitDetailMap" type="com.dbappsecurity.aas.module.resources.entity.ResApiDataTagHitLogStatisticsBO">
+    <id column="api_id" property="apiId" />
+    <result column="existed_data_tag_hit_detail" property="existedDataTagHitDetail" />
+    <result column="agg_data_tag_hit_detail" property="aggDataTagHitDetails" jdbcType="VARCHAR"
+      typeHandler="com.dbappsecurity.aas.module.resources.entity.json.MapStrListStrTypeHandler" />
+  </resultMap>
+
+  <select id="getResApiDataTagHitDetailStatisticsAggByHour" resultMap="dataTagHitDetailMap">
+    SELECT
+      DISTINCT t1.api_id,
+      toJSONString(t1.res_api_data_tag_hit_detail) AS agg_data_tag_hit_detail,
+      toJSONString(t2.res_api_data_tag_hit_detail) AS existed_data_tag_hit_detail
+    FROM
+      (
+        select
+          api_id,
+          groupUniqArrayArrayMap(res_api_data_tag_hit_detail) AS res_api_data_tag_hit_detail
+        from t_res_api_data_tag_hit_log_hourly_statistics
+        where statistic_hour = toStartOfHour(now() - INTERVAL 1 HOUR)
+        GROUP BY api_id
+      ) t1
+    left join t_res_api_data_tag_hit_log t2 on t1.api_id = t2.api_id
+  </select>
+
+  <select id="findRiskBehaviorAppDistributionList"
+          resultType="com.dbappsecurity.aas.module.risk.behavior.entity.RiskBehaviorAppDistributionVO">
+    SELECT
+    t1.app_id AS risk_behavior_id,
+    SUM(t1.risk_behavior_num) AS risk_behavior_app_num,
+    argMax(t2.app_name_view,t1.create_time) AS risk_behavior_app_name,
+    argMax(t2.app_status,t1.create_time) AS risk_behavior_app_status
+    FROM report_risk_behavior_analyze t1
+    JOIN t_res_app t2 ON t2.app_id = t1.app_id
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.appIdQueryConditionList)">
+      <foreach collection="query.appIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        <foreach collection="i.appIds" item="iii" open="( t1.app_id IN(" separator="," close="))">
+          #{iii}
+        </foreach>
+        )
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appName)">
+      AND t2.app_name_view LIKE CONCAT('%',#{query.appName}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t2.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <where>
+      <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    GROUP BY t1.app_id
+  </select>
+
+  <select id="riskBehaviorAnalyzeDictIpSelect" resultType="com.dbappsecurity.aas.module.dict.ip.entity.DictIp">
+    WITH t_dict_ip_id AS (
+    SELECT
+    DISTINCT t1.ip_dict_id
+    FROM(
+    SELECT
+    t1.*
+    FROM (
+    SELECT
+    dictGetOrDefault('dict_ip_cidr', 'ip_dict_id', tuple(toIPv6(t1.sip)),-1) AS ip_dict_id
+    FROM report_risk_behavior_analyze t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+    AND t1.is_ipv4 = 1
+    <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+
+    UNION ALL
+
+    SELECT
+    dictGetOrDefault('dict_ip_cidr', 'ip_dict_id', tuple(toIPv6(t1.sip)),-1) AS ip_dict_id
+    FROM report_risk_behavior_analyze t1
+    <include refid="reportRiskBehaviorJoinResAppQueryCondition"/>
+    <where>
+    AND t1.is_ipv4 = 0
+    <include refid="reportAnalyzeLinkageCondition"/>
+    </where>
+    ) t1
+    GROUP BY t1.ip_dict_id
+    ) t1
+    )
+    SELECT
+    t1.ip_dict_id,
+    ifNull(t2.ip_dict_name,'互联网') AS ip_dict_name
+    FROM t_dict_ip_id t1
+    LEFT JOIN t_dict_ip t2 ON t2.ip_dict_id = t1.ip_dict_id::Int64
+  </select>
+
+</mapper>

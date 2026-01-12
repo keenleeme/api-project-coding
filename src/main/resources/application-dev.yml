@@ -1,0 +1,47 @@
+logging:
+  level:
+    root: info
+    com.dbappsecurity: debug
+    org:
+      apache:
+        kafka: warn
+      springframework:
+        kafka: warn
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} ${spring.application.name} [%thread] %-5level %logger{50} - %msg%n'
+
+spring:
+  kafka:
+    bootstrap-servers: 127.0.0.1:55004
+
+# 数据库地址
+dh: 127.0.0.1
+# 数据库端口
+dp: 5432
+# 数据库名
+dn: postgres
+# 数据库用户
+du: postgres
+# 数据库密码
+dw: aPiDb#No1
+# Redis密码
+rp: unFx7%EbR
+# 配置数据加密密钥
+ck: qDjaoc5tJFOq3AIlzdHCdg==
+# 备份数据加密密钥
+bk: qDjaoc5tJFOq3AIlzdHCdg==
+# clickhouse地址
+ch: 127.0.0.1
+# clickhouse端口
+cp: 8123
+# clickhouse库名
+cd: default
+# clickhouse用户
+cu: default
+# clickhouse密码
+cw: aPiDb#No1
+
+# pg数据库连接池大小
+dbPoolSize:
+  pg: 10
+

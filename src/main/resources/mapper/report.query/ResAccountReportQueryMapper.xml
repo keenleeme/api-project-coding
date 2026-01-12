@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResAccountReportQueryMapper">
+
+  <select id="findResAccountNum" resultType="long">
+    SELECT
+      COUNT(*) resAccountNum
+    FROM t_res_account
+    <where>
+      <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findResAccount" resultType="com.dbappsecurity.aas.module.resources.entity.ResAccountVO">
+    SELECT
+      t1.account_value,
+      string_agg(t3.app_ip, ',') app_ip,
+      string_agg(t3.app_port::TEXT, ',') app_port
+    FROM t_res_account t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN t_res_app_ip_port_relation t3 ON t3.app_id = t2.app_id
+    WHERE t1.account_id = #{accountId}  GROUP BY t1.account_value
+  </select>
+
+  <select id="findSingleResAccountAccessIpDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      sip "name",
+      COUNT(*) "value"
+    FROM log_audit
+    WHERE notEmpty(login_user)
+    AND (login_user, dip,dport) IN
+    <foreach collection="account" item="item" open="((" separator="),(" close="))">
+      #{item.accountValue}, #{item.appIp}, #{item.appPort}
+    </foreach>
+    GROUP BY sip
+  </select>
+
+  <select id="findResAccountLifeCycleDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.ResLifeCycleVO">
+    SELECT
+      account_life_cycle resLifeCycleName,
+      COUNT(*) resLifeCycleNum,
+      CAST(COUNT(*) * 100.0 / (
+        SELECT COUNT(*)
+        FROM t_res_account
+        <where>
+          <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </where>
+      ) AS DECIMAL(6,2)) resLifeCycleRate
+    FROM t_res_account
+    <where>
+      <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY account_life_cycle
+    ORDER BY resLifeCycleRate DESC
+  </select>
+
+  <select id="findResAccountDepartmentDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      COALESCE(t4.department_name, '无部门') "name",
+      COUNT(DISTINCT t1.account_id) "value",
+      CAST(COUNT(DISTINCT t1.account_id) * 100.0 / (
+        SELECT COUNT(*) FROM t_res_account t1
+        <where>
+          <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+            #{i}
+          </foreach>
+        </where>
+      ) AS DECIMAL(6,2)) rate
+    FROM t_res_account t1
+    LEFT JOIN t_res_account_person_relate t2 ON t1.account_id = t2.account_id
+    LEFT JOIN t_person_department_relation t3 ON t2.person_id = t3.person_id
+    LEFT JOIN t_dict_department t4 ON t3.department_id = t4.department_id
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t4.department_id
+    ORDER BY t4.department_id
+  </select>
+
+  <select id="findResAccountAccessAppDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      t2.app_name_view AS "name",
+      COUNT(*) "value"
+    FROM t_res_account t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    <where>
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t2.app_id, "name"
+    ORDER BY "value" DESC
+  </select>
+
+  <select id="findResAccountVisitNumTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    toUnixTimestamp(formatDateTime(t2.trendTime,'%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (
+    SELECT
+    toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    count() AS trendValue
+    FROM log_audit t1
+    <where>
+      login_user IS NOT NULL AND login_user != ''
+      <if test="@cn.hutool.core.collection.CollUtil@isNotEmpty(account)">
+        AND (login_user, dip,dport) IN
+        <foreach collection="account" item="item" open="((" separator="),(" close="))">
+          #{item.accountValue}, #{item.appIp}, #{item.appPort}
+        </foreach>
+      </if>
+      <if test="startTime">
+        AND t1.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t1.event_time &lt;= #{endTime}
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdQueryConditionList)">
+        <foreach collection="authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          (
+          <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+          OR((t1.app_id = 0 OR t1.app_id IS NULL)
+          <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+            #{ii.ipPortSearch}
+          </foreach>
+          )
+          )
+        </foreach>
+      </if>
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})
+    )t2
+  </select>
+
+  <select id="findResAccountFileTransferTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    toUnixTimestamp(formatDateTime(t2.trendTime,'%Y-%m-%d %R:%S')) AS trendTime,
+    t2.trendValue
+    FROM (
+    SELECT
+    toStartOfInterval(t1.event_time_fmt, ${intervalXUnit}) AS trendTime,
+    count() AS trendValue
+    FROM log_file t1
+    <where>
+      login_user IS NOT NULL AND login_user != ''
+      AND file_op_type LIKE CONCAT('%', #{apiType}::TEXT, '%')
+      <if test="@cn.hutool.core.collection.CollUtil@isNotEmpty(account)">
+        AND (login_user, dip,dport) IN
+        <foreach collection="account" item="item" open="((" separator="),(" close="))">
+          #{item.accountValue}, #{item.appIp}, #{item.appPort}
+        </foreach>
+      </if>
+      <if test="startTime">
+        AND t1.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t1.event_time &lt;= #{endTime}
+      </if>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(authAppIdQueryConditionList)">
+        <foreach collection="authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+          (
+          <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+            #{iii}
+          </foreach>
+          OR((t1.app_id = 0 OR t1.app_id IS NULL)
+          <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+            #{ii.ipPortSearch}
+          </foreach>
+          )
+          )
+        </foreach>
+      </if>
+    </where>
+    GROUP BY trendTime
+    ORDER BY trendTime WITH FILL STEP (${intervalXUnit})
+    )t2
+  </select>
+
+  <select id="findResAccountAccessDataTagDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.DataTagNameVO">
+    SELECT
+      t1.dataTagName,
+      t1.dataTagNameNum
+    FROM(
+          SELECT
+            regexp_split_to_table(concat(req_data_tag_name,',',rsp_data_tag_name), ',') dataTagName,
+            COUNT(distinct account_id) dataTagNameNum
+          FROM t_res_account
+          <where>
+            <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+              #{i}
+            </foreach>
+          </where>
+          GROUP BY dataTagName
+        ) t1
+    WHERE t1.dataTagName IS NOT NULL AND t1.dataTagName != ''
+    ORDER BY t1.dataTagNameNum DESC
+  </select>
+
+  <select id="findSingleAccountAccessDataTagDistribution" resultType="string">
+    SELECT
+    toJSONString(t1.data_tag_hit_details) AS dataTagHitDetails
+    FROM log_audit t1
+    <where>
+      notEmpty(login_user)
+      AND notEmpty(t1.data_tag_hit_details)
+      <if test="startTime">
+        AND t1.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t1.event_time &lt;= #{endTime}
+      </if>
+      AND (login_user, dip,dport) IN
+      <foreach collection="account" item="item" open="((" separator="),(" close="))">
+        #{item.accountValue}, #{item.appIp}, #{item.appPort}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findRiskResAccountLevelDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+      t1.policy_behavior_level riskPolicyLevelName,
+      COUNT(DISTINCT risk_behavior_body_info -> 'accountName') riskPolicyNum,
+      CAST(COUNT(DISTINCT risk_behavior_body_info -> 'accountName') * 100.0 / (
+        SELECT COUNT(*) FROM t_res_account
+        <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      ) AS DECIMAL(6,2)) riskPolicyRate
+    FROM t_risk_behavior t1
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.authAppIdList)">
+      LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t2.risk_behavior_id = t1.risk_behavior_id
+    </if>
+    <where>
+      AND risk_behavior_body_class = 'account'
+      AND risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.policy_behavior_level
+    ORDER BY t1.policy_behavior_level DESC
+  </select>
+
+  <select id="findSingleRiskResAccountNum" resultType="long">
+    SELECT
+      COUNT(*) resAccountNum
+    FROM t_risk_behavior
+    WHERE risk_behavior_body_class = 'account'
+    AND risk_behavior_curr_handle_status != 'excluded'
+    AND (REPLACE((risk_behavior_body_info -> 'accountName')::TEXT, '"', ''), REPLACE((risk_behavior_body_info -> 'dip')::TEXT, '"', ''),(risk_behavior_body_info -> 'dport')::INT) IN
+    <foreach collection="account" item="item" open="((" separator="),(" close="))">
+      #{item.accountValue}, #{item.appIp}, #{item.appPort}
+    </foreach>
+  </select>
+
+  <select id="findSingleRiskResAccountRiskLevelDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+      t1.policy_behavior_level riskPolicyLevelName,
+      COUNT(*) riskPolicyNum,
+      CAST(COUNT(*) * 100.0 / #{singleRiskResAccountNum} AS DECIMAL(6,2)) riskPolicyRate
+    FROM t_risk_behavior t1
+    WHERE
+    risk_behavior_body_class = 'account'
+    AND risk_behavior_curr_handle_status != 'excluded'
+    AND (REPLACE((risk_behavior_body_info -> 'accountName')::TEXT, '"', ''), REPLACE((risk_behavior_body_info -> 'dip')::TEXT, '"', ''),(risk_behavior_body_info -> 'dport')::INT) IN
+    <foreach collection="account" item="item" open="((" separator="),(" close="))">
+      #{item.accountValue}, #{item.appIp}, #{item.appPort}
+    </foreach>
+    GROUP BY riskPolicyLevelName
+    ORDER BY riskPolicyLevelName DESC
+  </select>
+
+  <select id="findSingleResAccountRiskHandleStatusDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      risk_behavior_curr_handle_status "name",
+      COUNT(*) "value",
+      CAST(COUNT(*) * 100.0 / #{singleRiskResAccountNum} AS DECIMAL(6,2)) rate
+    FROM t_risk_behavior t1
+    WHERE risk_behavior_body_class = 'account'
+    AND risk_behavior_curr_handle_status != 'excluded'
+    AND (REPLACE((risk_behavior_body_info -> 'accountName')::TEXT, '"', ''), REPLACE((risk_behavior_body_info -> 'dip')::TEXT, '"', ''),(risk_behavior_body_info -> 'dport')::INT) IN
+    <foreach collection="account" item="item" open="((" separator="),(" close="))">
+      #{item.accountValue}, #{item.appIp}, #{item.appPort}
+    </foreach>
+    GROUP BY risk_behavior_curr_handle_status
+    ORDER BY "value" DESC
+  </select>
+
+  <select id="findRiskResAccountNum" resultType="long">
+    SELECT
+      COUNT(DISTINCT t1.risk_behavior_body_info -> 'accountName') resAccountNum
+    FROM t_risk_behavior t1
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.authAppIdList)">
+      LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t2.risk_behavior_id = t1.risk_behavior_id
+    </if>
+    <where>
+      AND risk_behavior_body_class = 'account'
+      AND risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="findRiskResAccountPolicyDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+      t1.policy_behavior_name riskPolicyName,
+      COUNT(DISTINCT risk_behavior_body_info -> 'accountName') riskPolicyNum,
+      CAST(COUNT(DISTINCT risk_behavior_body_info -> 'accountName') * 100.0 / (
+        SELECT COUNT(*) FROM t_res_account
+        <foreach collection="query.authAppIdList" open="AND app_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      ) AS DECIMAL(6,2)) riskPolicyRate
+    FROM t_risk_behavior t1
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.authAppIdList)">
+      LEFT JOIN t_risk_behavior_ip_port_relation t2 ON t2.risk_behavior_id = t1.risk_behavior_id
+    </if>
+    <where>
+      AND risk_behavior_body_class = 'account'
+      AND risk_behavior_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdList" open="AND t2.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.policy_behavior_name
+    ORDER BY t1.policy_behavior_name
+  </select>
+
+  <select id="findResAccountRiskList" resultType="com.dbappsecurity.aas.module.report.query.entity.ResAccountRiskVO">
+    SELECT
+      t1.account_id accountId,
+      t1.account_value accountValue,
+      COALESCE(t3.riskPolicyNum, 0) riskPolicyNum
+    FROM t_res_account t1
+    LEFT JOIN t_res_app t2 ON t1.app_id = t2.app_id
+    LEFT JOIN (SELECT
+                REPLACE((risk_behavior_body_info -> 'dip')::TEXT, '"', '') appIp,
+                (risk_behavior_body_info -> 'dport')::TEXT appPort,
+                REPLACE((risk_behavior_body_info -> 'accountName')::TEXT, '"', '') accountValue,
+                count(DISTINCT policy_behavior_id) riskPolicyNum
+              FROM t_risk_behavior
+              WHERE risk_behavior_body_class = 'account' AND risk_behavior_curr_handle_status != 'excluded'
+              GROUP BY risk_behavior_body_info) t3 ON t2.app_ip_port @> Array[CONCAT(t3.appIp,'_',t3.appPort)]
+    AND t1.account_value = t3.accountValue
+    <where>
+      <if test="query.accountLifeCycle">
+        t1.account_life_cycle = #{query.accountLifeCycle}
+      </if>
+      <foreach collection="query.authAppIdList" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    ORDER BY riskPolicyNum DESC
+  </select>
+
+  <select id="findResAccountDepartmentName" resultType="string">
+    SELECT
+      string_agg(DISTINCT t4.department_name, ',') departmentName
+    FROM t_res_account t1
+    LEFT JOIN t_res_account_person_relate t2 ON t1.account_id = t2.account_id
+    LEFT JOIN t_person_department_relation t3 ON t2.person_id = t3.person_id
+    LEFT JOIN t_dict_department t4 ON t3.department_id = t4.department_id
+    WHERE t1.account_id = #{accountId}
+  </select>
+
+  <select id="findResAccountRiskBehaviorList" resultType="com.dbappsecurity.aas.module.report.query.entity.ResAccountRiskBehaviorVO">
+    SELECT
+    risk_behavior_id,
+    policy_behavior_name policyBehaviorName,
+    policy_behavior_level policyBehaviorLevel,
+    risk_behavior_hit_num riskBehaviorHitNum,
+    risk_behavior_data_tag_num riskBehaviorDataTagNum,
+    risk_behavior_curr_handle_status riskBehaviorCurrHandleStatus
+    FROM t_risk_behavior t1
+    WHERE risk_behavior_body_class = 'account'
+    AND risk_behavior_curr_handle_status != 'excluded'
+    AND (REPLACE((risk_behavior_body_info -> 'accountName')::TEXT, '"', ''), REPLACE((risk_behavior_body_info -> 'dip')::TEXT, '"', ''),(risk_behavior_body_info -> 'dport')::INT) IN
+    <foreach collection="query" item="item" open="((" separator="),(" close="))">
+      #{item.accountValue}, #{item.appIp}, #{item.appPort}
+    </foreach>
+  </select>
+
+  <select id="findResAccountList" resultType="com.dbappsecurity.aas.module.resources.entity.ResAccountVO">
+    SELECT
+      t1.account_value,
+      t3.app_ip,
+      t3.app_port
+    FROM t_res_account t1
+    LEFT JOIN t_res_app_ip_port_relation t3 ON t3.app_id = t1.app_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(accountId)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(accountId,',',0, true, true)"
+          open="t1.account_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+  </select>
+</mapper>

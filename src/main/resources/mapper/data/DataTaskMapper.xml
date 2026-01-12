@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.data.mapper.DataTaskMapper">
+  <select id="listUnprocessedTaskList" resultType="com.dbappsecurity.aas.module.data.entity.DataTask">
+    SELECT DISTINCT
+      ON
+      ( data_task_type ) t_data_task.*
+    FROM t_data_task
+    WHERE data_task_status = 'unprocessed'
+    <if test="excludePartitionIdList != null and excludePartitionIdList.size() != 0">
+      AND data_partition_id not in
+      <foreach collection="excludePartitionIdList" separator="," open="(" close=")" item="partitionId">
+        #{partitionId}
+      </foreach>
+    </if>
+    ORDER BY data_task_type ASC,
+             data_task_priority DESC,
+             create_time ASC,
+             data_task_id ASC
+    limit #{limit}
+  </select>
+
+  <delete id="deleteOldTask">
+    DELETE
+    FROM t_data_task
+    WHERE data_task_id not in
+          (SELECT data_task_id FROM t_data_task ORDER BY create_time DESC LIMIT #{dataTaskMaxCount})
+  </delete>
+</mapper>

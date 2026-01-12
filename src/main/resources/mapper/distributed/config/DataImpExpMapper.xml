@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.distributed.config.mapper.DataImpExpMapper">
+  <select id="listTableColumns" resultType="java.lang.String">
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_name = #{tableName}
+      AND table_schema = current_schema()
+  </select>
+
+  <update id="exportTable">
+    <!-- 此mapper所有参数必须来源为内部，决不能把外界输入作为参数调用SQL，避免SQL注入 -->
+    COPY
+    <choose>
+      <when test="where != null">
+        <!-- 有where语句的情况下，就改为select查询导出 -->
+        (
+        SELECT
+        <foreach collection="columnNameList" item="i" separator=",">
+          "${i}"
+        </foreach>
+        FROM "${tableName}"
+        <trim prefix="WHERE" prefixOverrides="WHERE">
+          ${where}
+        </trim>
+        )
+      </when>
+      <otherwise>
+        <!-- 没有where的情况下，就按  表名(列1, 列2) 导出 -->
+        "${tableName}"
+        <foreach collection="columnNameList" item="i" separator="," open="(" close=")">
+          "${i}"
+        </foreach>
+      </otherwise>
+    </choose>
+
+    TO '${filePath}'
+    WITH BINARY
+  </update>
+
+  <delete id="deleteOldData">
+    <!-- 此mapper所有参数必须来源为内部，决不能把外界输入作为参数调用SQL，避免SQL注入 -->
+    DELETE FROM "${tableName}"
+    <if test="where != null">
+      <trim prefix="WHERE" prefixOverrides="WHERE">
+        ${where}
+      </trim>
+    </if>
+    <!-- 此mapper用于生成SQL脚本，不实际执行SQL。生成的SQL最后要加分号 -->
+    ;
+  </delete>
+
+  <update id="importTable">
+    <!-- 此mapper所有参数必须来源为内部，决不能把外界输入作为参数调用SQL，避免SQL注入 -->
+    COPY
+    "${tableName}"
+    <foreach collection="columnNameList" item="i" separator="," open="(" close=")">
+      "${i}"
+    </foreach>
+    FROM '${filePath}'
+    <!-- 此mapper用于生成SQL脚本，不实际执行SQL。生成的SQL最后要加分号 -->
+    WITH BINARY;
+  </update>
+</mapper>

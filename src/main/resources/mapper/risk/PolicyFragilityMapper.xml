@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.risk.fragility.mapper.PolicyFragilityMapper">
+
+  <select id="findPolicyFragility" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.PolicyFragilityVO">
+    SELECT
+      policy_fragility_id,
+      policy_fragility_name,
+      policy_fragility_level,
+      policy_fragility_status,
+      policy_fragility_source,
+      policy_fragility_handle_proposal,
+      policy_fragility_usable_way,
+      policy_fragility_notification::TEXT,
+      policy_fragility_check_rule::TEXT,
+      policy_fragility_ignore_rule::TEXT,
+      ids_tag_id,
+      policy_fragility_risk_type
+    FROM t_policy_fragility t1
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyFragilityName)">
+        AND t1.policy_fragility_name LIKE CONCAT('%', #{query.policyFragilityName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyFragilitySource)">
+        AND t1.policy_fragility_source = #{query.policyFragilitySource}::TEXT
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityStatus,',',0,true,true)"
+        open="AND t1.policy_fragility_status IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityLevel,',',0,true,true)"
+        open="AND t1.policy_fragility_level IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyFragilityId,',',0,true,true)"
+        open="AND t1.policy_fragility_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyFragilityRiskType)">
+        AND string_to_array(t1.policy_fragility_risk_type,',') &amp;&amp;  string_to_array(#{query.policyFragilityRiskType}::TEXT,',')
+      </if>
+    </where>
+    ORDER BY t1.create_time DESC
+  </select>
+
+  <select id="findPolicyFragilityWithIgnoreRule" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.PolicyFragilityVO">
+    SELECT
+      policy_fragility_id,
+      policy_fragility_ignore_rule::TEXT
+    FROM t_policy_fragility
+    WHERE policy_fragility_ignore_rule IS NOT NULL AND policy_fragility_ignore_rule != '[]'
+  </select>
+
+</mapper>

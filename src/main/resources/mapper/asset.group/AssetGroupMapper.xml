@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.asset.group.mapper.AssetGroupMapper">
+
+  <select id="findAssetGroupList" resultType="com.dbappsecurity.aas.module.asset.group.entity.AssetGroupVO">
+    -- 查询资产分组列表
+    SELECT
+      t1.asset_group_id,
+      t1.asset_group_name,
+      string_agg(DISTINCT t3.app_domain, ',') appDomainScope,
+      string_agg(DISTINCT t3.app_id::text, ',') appId,
+      string_agg(DISTINCT t5.user_name, ',') username,
+      t1.asset_group_status,
+      t1.authorization_deadline_type,
+      t1.authorization_deadline,
+      t1.asset_group_desc
+    FROM
+      t_asset_group t1
+      LEFT JOIN t_asset_group_res_app_relation t2 ON t1.asset_group_id = t2.asset_group_id
+      LEFT JOIN t_res_app t3 ON t2.app_id = t3.app_id
+      LEFT JOIN t_asset_group_user_authorization t4 ON t1.asset_group_id = t4.asset_group_id
+      LEFT JOIN user_user t5 ON t4.user_id = t5.user_id
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.assetGroupName)">
+        AND t1.asset_group_name LIKE concat('%', #{query.assetGroupName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.assetGroupDesc)">
+        AND t1.asset_group_desc LIKE concat('%', #{query.assetGroupDesc}::TEXT, '%')
+      </if>
+      <if test="query.assetGroupStatus != null">
+        AND t1.asset_group_status = #{query.assetGroupStatus}
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.assetGroupId,',',0, true, true)"
+        open="AND t1.asset_group_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY
+      t1.asset_group_id
+    ORDER BY
+      t1.create_time DESC
+  </select>
+
+  <select id="getAuthAppIdList" resultType="java.lang.String">
+    SELECT t3.app_id
+    FROM t_asset_group t1
+    JOIN t_asset_group_user_authorization t2 ON t2.asset_group_id = t1.asset_group_id
+    <if test="userId">
+      AND t2.user_id = #{userId}
+    </if>
+    JOIN t_asset_group_res_app_relation t3 ON t3.asset_group_id = t1.asset_group_id
+    WHERE t1.asset_group_status = 'enable'
+    AND (t1.authorization_deadline_type = 1 OR t1.authorization_deadline >= now())
+  </select>
+
+  <select id="getAuthAppIpPortList" resultType="java.lang.String">
+    SELECT
+    CONCAT(t4.app_ip,'_',t4.app_port::TEXT)
+    FROM pg.t_asset_group t1
+    JOIN pg.t_asset_group_user_authorization t2 ON t2.asset_group_id = t1.asset_group_id
+    <if test="userId">
+      AND t2.user_id = #{userId}
+    </if>
+    JOIN pg.t_asset_group_res_app_relation t3 ON t3.asset_group_id = t1.asset_group_id
+    JOIN pg.t_res_app_ip_port_relation t4 ON t4.app_id = t3.app_id
+    WHERE t1.asset_group_status = 'enable'
+    AND (t1.authorization_deadline_type = 1 OR t1.authorization_deadline >= now())
+  </select>
+
+  <select id="getAssetAuthorityTypeByUserIdFromPg" resultType="string">
+    SELECT
+      asset_authority_type
+    FROM user_user
+    WHERE user_id = #{userId}
+  </select>
+
+  <select id="getAssetAuthorityTypeByUserIdFromCk" resultType="string">
+    SELECT
+      asset_authority_type
+    FROM pg.user_user
+    WHERE user_id = #{userId}
+  </select>
+  <select id="getAuthAppIdListInCk" resultType="java.lang.String">
+    SELECT t3.app_id
+    FROM pg.t_asset_group t1
+    JOIN pg.t_asset_group_user_authorization t2 ON t2.asset_group_id = t1.asset_group_id
+    <if test="userId">
+      AND t2.user_id = #{userId}
+    </if>
+    JOIN pg.t_asset_group_res_app_relation t3 ON t3.asset_group_id = t1.asset_group_id
+    WHERE t1.asset_group_status = 'enable'
+    AND (t1.authorization_deadline_type = 1 OR t1.authorization_deadline >= now())
+  </select>
+</mapper>

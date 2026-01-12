@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.api.type.mark.mapper.ApiTypeMarkRuleMapper">
+  <update id="clearHistoryApiTypeMark">
+    <bind name="apiTypeNameJoin" value='@cn.hutool.core.collection.CollectionUtil@join(apiTypeMarkNameStrs,",")'/>
+    UPDATE t_res_api
+    SET api_type = (SELECT string_agg(t1.api_type,',')FROM(SELECT regexp_split_to_table(api_type,',') AS api_type)t1 WHERE t1.api_type NOT IN (
+        <foreach collection="apiTypeMarkNameStrs" item="i" separator=",">
+          #{i}
+        </foreach>
+    ))
+    WHERE api_type != '' AND api_type IS NOT NULL AND regexp_split_to_array(api_type,',') &amp;&amp; regexp_split_to_array(#{apiTypeNameJoin},',')
+    <if test="apiId">
+      AND api_id = #{apiId}
+    </if>
+  </update>
+
+  <update id="clearHistoryUrlTypeMark">
+    <bind name="urlTypeNameJoin" value='@cn.hutool.core.collection.CollectionUtil@join(urlTypeMarkNameStrs,",")'/>
+    UPDATE t_res_url
+    SET url_type = (SELECT string_agg(t1.url_type,',')FROM(SELECT regexp_split_to_table(url_type,',') AS url_type)t1 WHERE t1.url_type NOT IN (
+    <foreach collection="urlTypeMarkNameStrs" item="i" separator=",">
+      #{i}
+    </foreach>
+    ))
+    WHERE url_type != '' AND url_type IS NOT NULL AND regexp_split_to_array(url_type,',') &amp;&amp; regexp_split_to_array(#{urlTypeNameJoin},',')
+    <if test="urlId">
+      AND url_id = #{urlId}
+    </if>
+  </update>
+
+  <select id="checkDependenciesBetweenApiTypeMarkRuleAndBehaviorPolicy" resultType="java.lang.String">
+    SELECT
+      concat(t3.api_type_mark_rule_name,' 同 ',string_agg(t2.policy_behavior_name,'、'))
+    FROM(
+          SELECT
+            DISTINCT t1.policy_behavior_id,t1,policy_behavior_name,jsonb_array_elements_text((t1.policy_behavior_api->'apiTypeIdList')) AS api_type_mark_rule_id
+          FROM t_policy_behavior t1
+          <where>
+            t1.policy_behavior_api ->> 'apiDimensionClass' = 'apiType'
+            <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(ids)">
+              <foreach collection="ids" open="AND json_arr_to_text_arr((t1.policy_behavior_api->'apiTypeIdList')) &amp;&amp; Array[" item="i" separator="," close="]">
+                #{i}
+              </foreach>
+            </if>
+          </where>
+        )t2
+    JOIN t_api_type_mark_rule t3 ON t3.api_type_mark_rule_id::TEXT = t2.api_type_mark_rule_id
+    GROUP BY t3.api_type_mark_rule_name
+  </select>
+
+  <select id="checkDependenciesBetweenApiTypeMarkRuleAndFragilityPolicy" resultType="java.lang.String">
+    WITH RECURSIVE recuriveCheckRule(name,json_element) AS (
+      SELECT
+        t1.policy_fragility_name,
+        t1.policy_fragility_check_rule
+      FROM t_policy_fragility t1
+      UNION
+      SELECT
+        t1.name,
+        jsonb_array_elements(
+          CASE WHEN jsonb_typeof(t1.json_element) = 'array' THEN t1.json_element
+               WHEN jsonb_exists(t1.json_element,'subItemList') THEN t1.json_element -> 'subItemList' END
+        ) AS json_element
+      FROM recuriveCheckRule t1
+      WHERE jsonb_typeof(t1.json_element) = 'array' OR jsonb_typeof(t1.json_element) = 'object' AND t1.json_element != '{}'::jsonb
+      )
+    SELECT concat(t4.name,' 同 ',string_agg(t5.api_type_mark_rule_name,'、'))
+    FROM(
+          SELECT t3.name, unnest(json_arr_to_text_arr(t3.json_element -> 'ruleConfig' -> 'apiTypeIdList')) AS api_type_mark_rule_id
+          FROM recuriveCheckRule t3
+          WHERE t3.json_element ->> 'ruleClass' = 'ruleFragilityApiType'
+        )t4
+          JOIN t_api_type_mark_rule t5 ON t5.api_type_mark_rule_id::TEXT = t4.api_type_mark_rule_id
+    <where>
+      <foreach collection="ids"
+        open="AND t4.api_type_mark_rule_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t4.name
+  </select>
+  <select id="getDependApiTypeMarkRuleIdsInFragilityPolicy" resultType="java.lang.String">
+    WITH RECURSIVE recuriveCheckRule(json_element) AS (
+      SELECT
+        t1.policy_fragility_check_rule
+      FROM t_policy_fragility t1
+      WHERE t1.policy_fragility_status = 'enable'
+      UNION
+      SELECT
+        DISTINCT jsonb_array_elements(
+          CASE WHEN jsonb_typeof(t1.json_element) = 'array' THEN t1.json_element
+               WHEN jsonb_exists(t1.json_element,'subItemList') THEN t1.json_element -> 'subItemList' END
+        ) AS json_element
+      FROM recuriveCheckRule t1
+      WHERE jsonb_typeof(t1.json_element) = 'array' OR jsonb_typeof(t1.json_element) = 'object' AND t1.json_element != '{}'::jsonb
+      )
+    SELECT unnest(json_arr_to_text_arr(t3.json_element -> 'ruleConfig' -> 'apiTypeIdList')) AS api_type_mark_rule_id
+    FROM recuriveCheckRule t3
+    WHERE t3.json_element ->> 'ruleClass' = 'ruleFragilityApiType'
+  </select>
+  <select id="getDependApiTypeMarkRuleIdsInBehaviorPolicy" resultType="java.lang.String">
+    SELECT
+      DISTINCT jsonb_array_elements_text((t1.policy_behavior_api->'apiTypeIdList')) AS api_type_mark_rule_id
+    FROM t_policy_behavior t1
+    WHERE
+      t1.policy_behavior_api ->> 'apiDimensionClass' = 'apiType'
+      AND t1.policy_behavior_status = 'enable'
+  </select>
+</mapper>

@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.FrontPageQueryMapper">
+
+  <sql id="accessFlowDirectionSql">
+    <where>
+      sip IS NOT NULL AND sip != ''
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(sip)">
+        AND sip = #{sip}
+      </if>
+      <if test="startTime">
+        AND event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND event_time &lt;= #{endTime}
+      </if>
+    </where>
+  </sql>
+
+  <select id="maxAlarmNumSipTop20" resultType="com.dbappsecurity.aas.module.report.query.entity.MaxAlarmNumSipVO">
+    SELECT
+      t1.sip AS alarm_sip,
+      SUM(t1.visit_count) AS alarm_sip_num
+    FROM report_front_page_alarm_num_sip t1 FINAL
+    <where>
+      t1.sip IS NOT NULL AND t1.sip != ''
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(sip)">
+        AND t1.sip = #{sip}
+      </if>
+      <if test="startTime">
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+      </if>
+      <if test="endTime">
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+      </if>
+    </where>
+    GROUP BY t1.sip
+    ORDER BY alarm_sip_num DESC
+    LIMIT 20
+  </select>
+
+  <select id="findAccessFlowDirection" resultType="com.dbappsecurity.aas.module.report.query.entity.AccessFlowDirectionVO">
+    SELECT
+    t1.account AS account,
+    t1.sip AS ip,
+    dictGetOrNull(dict_res_app_by_app_id,'target_app_id',t1.app_id) AS access_id,
+    dictGetOrNull(dict_res_app_by_app_id,'app_domain',t1.app_id) AS app,
+    SUM(t1.visit_count) AS access_value
+    FROM report_front_page_access_flow_direction t1
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(sip)">
+        AND t1.sip = #{sip}
+      </if>
+      <if test="startTime">
+        AND t1.event_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+      </if>
+      <if test="endTime">
+        AND t1.event_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+      </if>
+    </where>
+    GROUP BY account,ip,access_id,app
+    ORDER BY access_value DESC
+  </select>
+
+  <select id="findNewRiskFragilityTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskTrendStatisticsVO">
+    SELECT
+      formatDateTime(t1.trend_time,'%Y-%m-%d') AS risk_date,
+      toUnixTimestamp(t1.trend_time) * 1000000 AS start_time_long,
+      toUnixTimestamp(t1.trend_time + INTERVAL 1 DAY - INTERVAL 1 SECOND ) * 1000000 AS end_time_long,
+      t1.trend_value AS risk_num
+    FROM report_front_page_risk_fragility_new_trend t1
+    ORDER BY risk_date ASC
+  </select>
+
+  <select id="findNewRiskBehaviorTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskTrendStatisticsVO">
+    SELECT
+      formatDateTime(t1.trend_time,'%Y-%m-%d') AS risk_date,
+      toUnixTimestamp(t1.trend_time) * 1000000 AS start_time_long,
+      toUnixTimestamp(t1.trend_time + INTERVAL 1 DAY - INTERVAL 1 SECOND ) * 1000000 AS end_time_long,
+      t1.trend_value AS risk_num
+    FROM report_front_page_risk_behavior_new_trend t1
+    ORDER BY risk_date ASC
+  </select>
+
+  <select id="findResApiLifeCycleDistribution"
+          resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      t1.api_life_cycle_name AS "name",
+      t1.api_count AS "value"
+    FROM report_front_page_res_api_life_cycle_distribution t1
+    ORDER BY "value" DESC
+  </select>
+
+  <select id="findResAppLifeCycleDistribution"
+          resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      t1.app_life_cycle_name AS "name",
+      t1.app_count AS "value"
+    FROM report_front_page_res_app_life_cycle_distribution t1
+    ORDER BY "value" DESC
+  </select>
+
+  <select id="findResApiReqSensitiveDataDistribution"
+          resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      t1.data_tag_name AS "name",
+      t1.data_tag_id AS business_id,
+      t1.api_num AS "value"
+    FROM report_front_page_res_api_data_tag_distribution t1
+    WHERE t1.data_tag_type = 'req'
+  </select>
+
+  <select id="findResApiRspSensitiveDataDistribution"
+          resultType="com.dbappsecurity.aas.module.resources.entity.chart.ReportChart">
+    SELECT
+      t1.data_tag_name AS "name",
+      t1.data_tag_id AS business_id,
+      t1.api_num AS "value"
+    FROM report_front_page_res_api_data_tag_distribution t1
+    WHERE t1.data_tag_type = 'rsp'
+  </select>
+
+  <select id="apiTotalCount" resultType="java.lang.Integer">
+    SELECT COUNT(0) FROM t_res_api WHERE api_class = 'api'
+  </select>
+
+  <select id="accountTotalCount" resultType="java.lang.Integer">
+    SELECT COUNT(0) FROM t_res_account
+  </select>
+
+  <select id="appTotalCount" resultType="java.lang.Integer">
+    SELECT COUNT(0) FROM t_res_app
+  </select>
+
+  <select id="fileTotalCount" resultType="java.lang.Integer">
+    SELECT
+      COUNT(DISTINCT t2.file_res_id)
+    FROM t_res_file t1
+    JOIN t_res_app_file_relate t2 ON t2.file_res_id = t1.file_res_id
+    JOIN t_res_app t3 ON t3.app_id = t2.app_id
+  </select>
+
+  <select id="riskFragilityDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.AlarmDistributionVO">
+    SELECT
+      t1.policy_id AS policy_id,
+      t1.alarm_name AS alarm_distribution_name,
+      t1.alarm_num AS alarm_distribution_num
+    FROM report_front_page_risk_fragility_distribution t1
+    ORDER BY t1.alarm_num DESC
+  </select>
+
+  <select id="riskBehaviorDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.AlarmDistributionVO">
+    SELECT
+      t1.policy_id AS policy_id,
+      t1.alarm_name AS alarm_distribution_name,
+      t1.alarm_num AS alarm_distribution_num
+    FROM report_front_page_risk_behavior_distribution t1
+    ORDER BY t1.alarm_num DESC
+  </select>
+
+</mapper>

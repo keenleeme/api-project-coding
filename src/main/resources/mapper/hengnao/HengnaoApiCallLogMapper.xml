@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.hengnao.mapper.HengnaoApiCallLogMapper">
+
+  <sql id="generalQuerySql">
+    <include refid="commonStatisticQuery" />
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.hengnaoApiDesc)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.hengnaoApiDesc,',',0, true, true)"
+        open="hengnao_api_desc IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="query.hengnaoRspSuccess == 1">
+      AND rsp_code = '0'
+    </if>
+    <if test="query.hengnaoRspSuccess == 0">
+      AND rsp_code != '0'
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.hengnaoApiCallLogId)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.hengnaoApiCallLogId,',',0, true, true)"
+        open="hengnao_api_call_log_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqBody)">
+      AND req_body LIKE CONCAT('%', #{query.reqBody}::TEXT, '%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspBody)">
+      AND rsp_body LIKE CONCAT('%', #{query.rspBody}::TEXT, '%')
+    </if>
+    <if test="query.costTimeGe">
+      AND cost_time >= #{query.costTimeGe} * 1000
+    </if>
+    <if test="query.costTimeLe">
+      AND cost_time &lt;= #{query.costTimeLe} * 1000
+    </if>
+  </sql>
+
+  <sql id="commonStatisticQuery">
+    <if test="query.startTime">
+      AND req_start_time >= #{query.startTime}
+    </if>
+    <if test="query.endTime">
+      AND req_start_time &lt;= #{query.endTime}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.hengnaoApiDescForStatistics)">
+      AND
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.hengnaoApiDescForStatistics,',',0, true, true)"
+        open="hengnao_api_desc IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+    </if>
+    <if test="query.hengnaoRspSuccessForStatistics == 1">
+      AND rsp_code = '0'
+    </if>
+    <if test="query.hengnaoRspSuccessForStatistics == 0">
+      AND rsp_code != '0'
+    </if>
+  </sql>
+
+  <select id="findHengnaoApiCallLogList" resultType="com.dbappsecurity.aas.module.hengnao.entity.HengnaoApiCallLogVO">
+    SELECT
+      hengnao_api_call_log_id,
+      hengnao_api_desc,
+      req_start_time,
+      rsp_end_time,
+      req_body,
+      rsp_body,
+      cost_time,
+      rsp_code,
+      CASE WHEN rsp_code = '0' THEN 1 ELSE 0 END hengnaoRspSuccess
+    FROM t_hengnao_api_call_log
+    <where>
+      <include refid="generalQuerySql" />
+    </where>
+    ORDER BY req_start_time desc
+  </select>
+
+  <select id="findHengnaoApiCallCount" resultType="com.dbappsecurity.aas.module.hengnao.entity.HengnaoApiCallCountVO">
+    select
+     hengnao_api_desc hengnaoApiDesc,
+     sum(CASE WHEN rsp_code != '0' THEN 1 ELSE 0 END) failureCallCount,
+     count(1) callCount
+    from t_hengnao_api_call_log
+    <where>
+      <include refid="commonStatisticQuery" />
+    </where>
+    GROUP BY hengnao_api_desc
+    ORDER BY hengnaoApiDesc DESC
+  </select>
+
+  <select id="findHengnaoApiCallCostTime" resultType="com.dbappsecurity.aas.module.hengnao.entity.HengnaoApiCallCostTimeVO">
+    SELECT
+      hengnao_api_desc hengnaoApiDesc,
+      CAST(avg(cost_time/1000.0) AS DECIMAL(6,2)) avgCostTime,
+      CAST(max(cost_time/1000.0) AS DECIMAL(6,2)) maxCostTime,
+      CAST(min(cost_time/1000.0) AS DECIMAL(6,2)) minCostTime
+    from t_hengnao_api_call_log
+    <where>
+      <include refid="commonStatisticQuery" />
+    </where>
+    GROUP BY hengnao_api_desc
+    ORDER BY hengnaoApiDesc DESC
+  </select>
+
+  <select id="findHengnaoApiCallFailureInfo" resultType="com.dbappsecurity.aas.module.hengnao.entity.HengnaoApiCallCountVO">
+    CREATE OR REPLACE FUNCTION is_json(text_to_check text)
+    RETURNS boolean AS $$
+    DECLARE
+        valid_json json;
+    BEGIN
+      -- 尝试将文本转换为 JSON 类型
+      valid_json := text_to_check::json;
+      -- 如果没有抛出异常，则返回 TRUE
+      RETURN TRUE;
+    EXCEPTION WHEN OTHERS THEN
+      -- 如果抛出异常，则返回 FALSE
+      RETURN FALSE;
+    END;
+    $$ LANGUAGE plpgsql IMMUTABLE;
+
+    SELECT
+      count(1) callCount,
+      rsp_body::JSONB ->> 'msg' failureInfo
+    from t_hengnao_api_call_log
+    <where>
+      rsp_body IS NOT NULL AND is_json(rsp_body::TEXT)
+      <include refid="commonStatisticQuery" />
+    </where>
+    GROUP BY failureInfo
+    ORDER BY callCount DESC
+  </select>
+
+  <select id="findHengnaoApiCallFailureRateTrend" resultType="com.dbappsecurity.aas.module.hengnao.entity.HengnaoApiCallFailureRateTrendVO">
+    SELECT
+      to_char(t1.create_time, 'YYYY-mm-dd') AS statisticDate,
+      CAST(sum(CASE WHEN rsp_code != '0' THEN 1 ELSE 0 END) * 100.0 / count(*) AS DECIMAL(6,2)) AS failureRate
+    FROM t_hengnao_api_call_log t1
+    <where>
+      <include refid="commonStatisticQuery" />
+    </where>
+    GROUP BY statisticDate
+    ORDER BY statisticDate
+  </select>
+
+  <select id="findHengnaoApiCallCostTimeTrend" resultType="com.dbappsecurity.aas.module.hengnao.entity.HengnaoApiCallCostTimeVO">
+    SELECT
+      to_char(t1.create_time, 'YYYY-mm-dd') AS statisticDate,
+      CAST(avg(cost_time/1000.0) AS DECIMAL(6,2)) avgCostTime,
+      CAST(max(cost_time/1000.0) AS DECIMAL(6,2)) maxCostTime,
+      CAST(min(cost_time/1000.0) AS DECIMAL(6,2)) minCostTime
+    FROM t_hengnao_api_call_log t1
+    <where>
+      <include refid="commonStatisticQuery" />
+    </where>
+    GROUP BY statisticDate
+    ORDER BY statisticDate
+  </select>
+
+
+</mapper>

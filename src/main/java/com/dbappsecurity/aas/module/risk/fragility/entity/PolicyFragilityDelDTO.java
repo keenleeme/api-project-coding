@@ -1,0 +1,33 @@
+package com.dbappsecurity.aas.module.risk.fragility.entity;
+
+import com.dbappsecurity.aas.common.json.CommaList;
+import jakarta.validation.constraints.NotBlank;
+import java.io.Serial;
+import java.io.Serializable;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.experimental.Accessors;
+
+/**
+ * 脆弱性风险策略删除传输类
+ *
+ * @author zhen.li
+ * @ClassName PolicyFragilityDelDTO.java
+ * @createTime 2025/2/17 16:27:00
+ */
+@Data
+@Accessors(chain = true)
+@EqualsAndHashCode(callSuper = false)
+public class PolicyFragilityDelDTO implements Serializable {
+
+  @Serial
+  private static final long serialVersionUID = -378276470880402962L;
+
+  /**
+   * 脆弱性风险策略ID
+   */
+  @CommaList
+  @NotBlank(message = "脆弱性风险策略ID不能为空")
+  private String policyFragilityId;
+
+}

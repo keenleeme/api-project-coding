@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 日志appender定义开始，定义每种日志的位置、滚动和清除策略 -->
+<Appenders>
+  <!-- =======================================主日志定义策略定义开始======================================= -->
+  <!-- 当前正在写入的日志文件名为：aas-service.log，历史文件的文件名加入日期和序号，以gz压缩 -->
+  <RollingRandomAccessFile name="main-log" fileName="${logHome}/${applicationName}.log"
+    filePattern="${logHome}/${applicationName}.%d{yyyy-MM-dd}.%i.log.gz">
+
+    <!-- 日志内容格式，引用log4j2-properties.xml中的patternLayout属性 -->
+    <PatternLayout>
+      <Pattern>${patternLayout}</Pattern>
+    </PatternLayout>
+
+    <!-- 日志轮转规则，按照其中的规则来生成新文件 -->
+    <Policies>
+      <!-- 基于时间轮转，每次文件名中的时间条件触发时，生成一个新文件 -->
+      <TimeBasedTriggeringPolicy/>
+
+      <!-- 基于日志大小轮转，每size大小生成一个新文件 -->
+      <SizeBasedTriggeringPolicy size="100 MB"/>
+    </Policies>
+    <!-- 日志轮转规则结束 -->
+
+    <!-- 已轮转的日志管理控制策略 -->
+    <!-- 基本控制策略：
+             fileIndex="nomax"，取消最大日志个数限制，即不让基本策略删除日志，交给下面的删除逻辑进行精细化控制；
+             compressionLevel="9"，压缩等级为9，压缩效果最好，压缩出来的文件最小，但压缩时耗时比较长 -->
+    <DefaultRolloverStrategy fileIndex="nomax" compressionLevel="9">
+      <!-- 日志清理逻辑：在/data/logs/aas-service目录下，只遍历一级（即本目录下所有文件），对文件的总量使用以下清理逻辑匹配 -->
+      <Delete basePath="${logHome}" maxDepth="1">
+        <!-- 匹配逻辑：文件名匹配：只有名称符合aas-service.*.log.gz或aas-service.*.log的文件才会进入处理逻辑 -->
+        <IfFileName glob="${applicationName}.*.log{,.gz}">
+          <!-- 逻辑或：满足下面条件中任意一个即可触发清理，清理时，从最老的文件开始删，直到下面的条件都不满足为止 -->
+          <IfAny>
+            <!-- 有文件修改时间距今已有60天 -->
+            <IfLastModified age="60d"/>
+            <!-- 所有文件总大小已达到1GB -->
+            <IfAccumulatedFileSize exceeds="1GB"/>
+            <!-- 所有文件总数量已达到60个 -->
+            <IfAccumulatedFileCount exceeds="60"/>
+          </IfAny>
+          <!-- 逻辑或结束，满足以上条件中任意一个即可触发清理 -->
+        </IfFileName>
+        <!-- 文件名匹配逻辑结束 -->
+      </Delete>
+      <!-- 删除逻辑结束 -->
+    </DefaultRolloverStrategy>
+    <!-- 已轮转的日志管理控制策略结束 -->
+  </RollingRandomAccessFile>
+  <!-- =======================================主日志定义策略定义结束======================================= -->
+
+
+  <!-- =======================================警告日志定义策略定义开始======================================= -->
+  <!-- 当前正在写入的日志文件名为：warn.log，历史文件的文件名加入日期和序号，以gz压缩 -->
+  <RollingRandomAccessFile name="warn-log" fileName="${warnLogHome}/${warnLogName}.log"
+    filePattern="${warnLogHome}/${warnLogName}.%d{yyyy-MM-dd}.%i.log.gz">
+
+    <!-- 日志级别过滤器：只接受WARN及以上级别的日志，其他日志会被过滤掉 -->
+    <ThresholdFilter level="WARN"/>
+
+    <!-- 日志内容格式，引用log4j2-properties.xml中的patternLayout属性 -->
+    <PatternLayout>
+      <Pattern>${patternLayout}</Pattern>
+    </PatternLayout>
+
+    <!-- 日志轮转规则，按照其中的规则来生成新文件 -->
+    <Policies>
+      <!-- 基于时间轮转，每次文件名中的时间条件触发时，生成一个新文件 -->
+      <TimeBasedTriggeringPolicy/>
+
+      <!-- 基于日志大小轮转，每size大小生成一个新文件 -->
+      <SizeBasedTriggeringPolicy size="100 MB"/>
+    </Policies>
+    <!-- 日志轮转规则结束 -->
+
+    <!-- 已轮转的日志管理控制策略 -->
+    <!-- 基本控制策略：
+             fileIndex="nomax"，取消最大日志个数限制，即不让基本策略删除日志，交给下面的删除逻辑进行精细化控制；
+             compressionLevel="9"，压缩等级为9，压缩效果最好，压缩出来的文件最小，但压缩时耗时比较长 -->
+    <DefaultRolloverStrategy fileIndex="nomax" compressionLevel="9">
+      <!-- 日志清理逻辑：在/data/logs/aas-service/warn目录下，只遍历一级（即本目录下所有文件），对文件的总量使用以下清理逻辑匹配 -->
+      <Delete basePath="${warnLogHome}" maxDepth="1">
+        <!-- 匹配逻辑：文件名匹配：只有名称符合warn.*.log.gz或warn.*.log的文件才会进入处理逻辑 -->
+        <IfFileName glob="${warnLogName}.*.log{,.gz}">
+          <!-- 逻辑或：满足下面条件中任意一个即可触发清理，清理时，从最老的文件开始删，直到下面的条件都不满足为止 -->
+          <IfAny>
+            <!-- 有文件修改时间距今已有60天 -->
+            <IfLastModified age="60d"/>
+            <!-- 所有文件总大小已达到1GB -->
+            <IfAccumulatedFileSize exceeds="1GB"/>
+            <!-- 所有文件总数量已达到60个 -->
+            <IfAccumulatedFileCount exceeds="60"/>
+          </IfAny>
+          <!-- 逻辑或结束，满足以上条件中任意一个即可触发清理 -->
+        </IfFileName>
+        <!-- 文件名匹配逻辑结束 -->
+      </Delete>
+      <!-- 删除逻辑结束 -->
+    </DefaultRolloverStrategy>
+    <!-- 已轮转的日志管理控制策略结束 -->
+  </RollingRandomAccessFile>
+  <!-- =======================================警告日志定义策略定义结束======================================= -->
+
+
+</Appenders>
+<!-- 日志appender定义结束 -->

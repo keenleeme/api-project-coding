@@ -1,0 +1,697 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppMapper">
+
+  <sql id="resAppPageQueryCondition">
+    <if test="query.lastActiveStartTime">
+      AND t1.last_active_time >= #{query.lastActiveStartTime}
+    </if>
+    <if test="query.lastActiveEndTime">
+      AND t1.last_active_time &lt;= #{query.lastActiveEndTime}
+    </if>
+    <if test="query.discoverStartTime">
+      AND t1.discover_time >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time &lt;= #{query.discoverEndTime}
+    </if>
+    <if test="query.isScanningAssets != null">
+      AND t1.is_scanning_assets = #{query.isScanningAssets}
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.llmType,',',0, true, true)"
+      open="AND t1.llm_audit_enable = 1 AND t1.llm_type IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appName,',',0, true, true)"
+      open="AND (" item="i" separator="OR" close=")">
+      (t1.app_name_view LIKE CONCAT('%',#{i}::TEXT,'%'))
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appMainClass,',',0, true, true)"
+      open="AND t1.app_main_class IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appSubClass,',',0, true, true)"
+      open="AND t1.app_sub_class IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appIp)">
+      AND t1.app_ip_port::TEXT LIKE CONCAT('%',#{query.appIp}::TEXT,'%\_%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appPort)">
+      AND t1.app_ip_port::TEXT LIKE CONCAT('%\_%',#{query.appPort}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+      open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appIdByIp,',',0, true, true)"
+      open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagNameAnd)">
+      AND string_to_array(t1.req_data_tag_name,',') @>  string_to_array(#{query.reqDataTagNameAnd}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagNameAnd)">
+      AND string_to_array(t1.rsp_data_tag_name,',') @>  string_to_array(#{query.rspDataTagNameAnd}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagName)">
+      AND string_to_array(t1.req_data_tag_name,',') &amp;&amp;  string_to_array(#{query.reqDataTagName}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagName)">
+      AND string_to_array(t1.rsp_data_tag_name,',') &amp;&amp; string_to_array(#{query.rspDataTagName}::TEXT,',')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t1.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appLifeCycle,',',0, true, true)"
+      open="AND t1.app_life_cycle IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.protoApp)">
+      AND string_to_array(t1.proto_app,',') &amp;&amp; string_to_array(#{query.protoApp}::TEXT,',')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appDestDomain)">
+    AND (
+      string_to_array(t1.app_dest_domain,',') &amp;&amp; string_to_array(#{query.appDestDomain}::TEXT,',')
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.appDestDomain,"-1")'>
+      OR (t1.app_dest_domain IS NULL OR btrim(t1.app_dest_domain) = '' OR
+        NOT(regexp_split_to_array(t1.app_dest_domain, ',') &amp;&amp; regexp_split_to_array((SELECT string_agg(ip_dict_id::TEXT, ',') from t_dict_ip), ',')))
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appSrcDomain)">
+      AND (
+      string_to_array(t1.app_src_domain,',') &amp;&amp; string_to_array(#{query.appSrcDomain}::TEXT,',')
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.appSrcDomain,"-1")'>
+        OR (t1.app_src_domain IS NULL OR btrim(t1.app_src_domain) = '' OR
+        NOT(regexp_split_to_array(t1.app_src_domain, ',') &amp;&amp; regexp_split_to_array((SELECT string_agg(ip_dict_id::TEXT, ',') from t_dict_ip), ',')))
+      </if>
+      )
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appDomain,',',0, true, true)"
+      open="AND (" item="i" separator="OR" close=")">
+      t1.app_domain LIKE CONCAT('%',#{i}::TEXT,'%')
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appVisitNumGe)">
+      AND t1.app_visit_num >= #{query.appVisitNumGe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appVisitNumLe)">
+      AND t1.app_visit_num &lt;= #{query.appVisitNumLe}
+    </if>
+    <foreach collection="query.authAppIdList" open="AND t1.app_id IN (" item="i" separator="," close=")">
+     #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.urlPrefix)">
+      AND t1.url_prefix::TEXT LIKE CONCAT('%',#{query.urlPrefix}::TEXT, '%')
+    </if>
+  </sql>
+
+  <sql id="resAppEnrichedMirrorQueryCondition">
+    <if test="query.lastActiveStartTime">
+      AND t1.last_active_time >= #{query.lastActiveStartTime}
+    </if>
+    <if test="query.lastActiveEndTime">
+      AND t1.last_active_time &lt;= #{query.lastActiveEndTime}
+    </if>
+    <if test="query.discoverStartTime">
+      AND t1.discover_time >= #{query.discoverStartTime}
+    </if>
+    <if test="query.discoverEndTime">
+      AND t1.discover_time &lt;= #{query.discoverEndTime}
+    </if>
+    <if test="query.isScanningAssets != null">
+      AND t1.is_scanning_assets = #{query.isScanningAssets}
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.llmType,',',0, true, true)"
+      open="AND t1.llm_type IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appName,',',0, true, true)"
+      open="AND (" item="i" separator="OR" close=")">
+      (t1.app_name_view LIKE CONCAT('%',#{i}::TEXT,'%'))
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appMainClass,',',0, true, true)"
+      open="AND t1.app_main_class IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appSubClass,',',0, true, true)"
+      open="AND t1.app_sub_class IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appIp)">
+      AND t1.app_ip_port::TEXT LIKE CONCAT('%',#{query.appIp}::TEXT,'%\_%')
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appPort)">
+      AND t1.app_ip_port::TEXT LIKE CONCAT('%\_%',#{query.appPort}::TEXT,'%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+      open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appIdByIp,',',0, true, true)"
+      open="AND t1.app_id IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagNameAnd)">
+      AND hasAll(t1.req_data_tag_name,splitByChar(',',#{query.reqDataTagNameAnd}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagNameAnd)">
+      AND hasAll(t1.rsp_data_tag_name,splitByChar(',',#{query.rspDataTagNameAnd}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.reqDataTagName)">
+      AND hasAny(t1.req_data_tag_name,splitByChar(',',#{query.reqDataTagNameAnd}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.rspDataTagName)">
+      AND hasAny(t1.rsp_data_tag_name,splitByChar(',',#{query.rspDataTagNameAnd}))
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appStatus,',',0, true, true)"
+      open="AND t1.app_status IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appLifeCycle,',',0, true, true)"
+      open="AND t1.app_life_cycle IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.protoApp)">
+      AND hasAny(t1.proto_app,splitByChar(',',#{query.protoApp}))
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appDestDomain)">
+      AND (
+      hasAny(t1.app_dest_domain,splitByChar(',',#{query.appDestDomain}::TEXT))
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.appDestDomain,"-1")'>
+        OR (t1.is_internet_app_dest_domain = 1)
+      </if>
+      )
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appSrcDomain)">
+      AND (
+      hasAny(t1.app_src_domain,splitByChar(',',#{query.appSrcDomain}::TEXT))
+      <if test='@cn.hutool.core.text.CharSequenceUtil@contains(query.appSrcDomain,"-1")'>
+        OR (t1.is_internet_app_src_domain = 1)
+      </if>
+      )
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appDomain,',',0, true, true)"
+      open="AND (" item="i" separator="OR" close=")">
+      t1.app_domain LIKE CONCAT('%',#{i}::TEXT,'%')
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appVisitNumGe)">
+      AND t1.app_visit_num >= #{query.appVisitNumGe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.appVisitNumLe)">
+      AND t1.app_visit_num &lt;= #{query.appVisitNumLe}
+    </if>
+    <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN (" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.urlPrefix)">
+      AND ifNull(t1.url_prefix, '')::TEXT LIKE CONCAT('%',#{query.urlPrefix}::TEXT, '%')
+    </if>
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.llmType,',',0, true, true)"
+      open="AND t1.llm_type IN(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountGe)">
+      AND t1.api_num >= #{query.resApiCountGe}
+    </if>
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountLe)">
+      AND t1.api_num &lt;= #{query.resApiCountLe}
+    </if>
+  </sql>
+
+  <select id="findResAppPage" resultType="com.dbappsecurity.aas.module.resources.entity.ResAppVO">
+    SELECT
+    t1.app_id
+    <if test="!query.relatedQuery">
+      ,t1.app_name_view AS app_name,
+      array_to_string(t1.app_ip_port,',') AS app_ip_port,
+      t1.proto_app,
+      t1.app_main_class,
+      t1.app_sub_class,
+      t1.discover_time,
+      t1.last_active_time,
+      t1.req_data_tag_name,
+      t1.rsp_data_tag_name,
+      t1.app_status,
+      t1.app_life_cycle,
+      t1.app_visit_num,
+      t1.url_prefix,
+      t1.split_src_app_id,
+      CASE WHEN t1.llm_audit_enable = 1 THEN COALESCE(t1.llm_type, '') ELSE '' END AS llm_type,
+      t1.llm_audit_enable
+    </if>
+    <if test="!query.substepQuery || query.relatedQuery">
+      ,t1.app_domain,
+      t1.app_dest_domain AS app_dest_domain_id,
+      t1.app_dest_domain,
+      t1.app_src_domain AS app_src_domain_id,
+      t1.app_src_domain
+    </if>
+    FROM t_res_app t1
+    <include refid="resAppByResApiCountQueryCondition" />
+    <where>
+      <include refid="resAppPageQueryCondition"/>
+    </where>
+  </select>
+
+  <sql id="resAppByResApiCountQueryCondition">
+    <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountGe) or @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountLe)">
+    JOIN (
+      select DISTINCT t1.app_id
+     from t_res_app t1
+     left join t_res_api t2 on t1.app_id = t2.app_id and t2.is_scanning_assets = 0
+      GROUP BY t1.app_id HAVING
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountGe)">
+        COUNT(t2.api_id) >= #{query.resApiCountGe}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountGe) and  @cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountLe)">
+        AND
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.resApiCountLe)">
+        COUNT(t2.api_id) &lt;= #{query.resApiCountLe}
+      </if>
+      ) as t3 on t1.app_id = t3.app_id
+    </if>
+  </sql>
+
+  <select id="resAppLifeCycleDistribution"
+    resultType="com.dbappsecurity.aas.module.resources.entity.chart.ResAppChart">
+    SELECT
+    t1.app_life_cycle,
+    COUNT(1) AS count
+    FROM t_res_app t1
+    <where>
+      <include refid="resAppEnrichedMirrorQueryCondition"/>
+    </where>
+    GROUP BY t1.app_life_cycle
+    ORDER BY count DESC
+  </select>
+
+  <select id="resAppProtoAppDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ResAppChart">
+    SELECT
+    protoApp,
+    count(distinct t1.app_id) as count
+    FROM t_res_app t1
+    ARRAY JOIN proto_app as protoApp
+    <where>
+      <include refid="resAppEnrichedMirrorQueryCondition"/>
+    </where>
+    GROUP BY protoApp
+    ORDER BY count DESC
+  </select>
+
+  <select id="resAppStatusDistribution"
+    resultType="com.dbappsecurity.aas.module.resources.entity.chart.ResAppChart">
+    SELECT
+    t1.app_status AS appStatus,
+    COUNT(1) AS count
+    FROM t_res_app t1
+    <where>
+      <include refid="resAppEnrichedMirrorQueryCondition"/>
+    </where>
+    GROUP BY t1.app_status
+    ORDER BY count DESC
+  </select>
+
+  <select id="resAppDestDomainDistribution"
+    resultType="com.dbappsecurity.aas.module.resources.entity.chart.ResAppChart">
+    SELECT
+    CASE WHEN t2.ip_dict_id = 0 THEN -1 ELSE t2.ip_dict_id END AS app_dest_domain_id,
+    CASE WHEN empty(t2.ip_dict_name) = 1 THEN '互联网' ELSE t2.ip_dict_name END AS app_dest_domain_name,
+    COUNT(0) AS count
+    FROM t_res_app AS t1
+    LEFT ARRAY JOIN t1.app_dest_domain AS domain_id
+    LEFT JOIN t_dict_ip AS t2 ON toString(t2.ip_dict_id) = domain_id
+    <where>
+      <include refid="resAppEnrichedMirrorQueryCondition"/>
+    </where>
+    GROUP BY t2.ip_dict_id, t2.ip_dict_name
+    ORDER BY count DESC
+  </select>
+
+  <select id="resAppSrcDomainDistribution" resultType="com.dbappsecurity.aas.module.resources.entity.chart.ResAppChart">
+    SELECT
+    CASE WHEN t2.ip_dict_id = 0 THEN -1 ELSE t2.ip_dict_id END AS app_src_domain_id,
+    CASE WHEN empty(t2.ip_dict_name) = 1 THEN '互联网' ELSE t2.ip_dict_name END AS app_src_domain_name,
+    COUNT(0) AS count
+    FROM t_res_app AS t1
+    LEFT ARRAY JOIN t1.app_src_domain AS domain_id
+    LEFT JOIN t_dict_ip AS t2 ON toString(t2.ip_dict_id) = domain_id
+    <where>
+      <include refid="resAppEnrichedMirrorQueryCondition"/>
+    </where>
+    GROUP BY t2.ip_dict_id, t2.ip_dict_name
+    ORDER BY count DESC
+  </select>
+
+  <select id="getResAppQueryConditionDestDomainSelect"
+          resultType="com.dbappsecurity.aas.module.resources.entity.ResAppSelectVO">
+    SELECT
+      DISTINCT coalesce(t2.ip_dict_id,'-1') AS appDestDomainId,
+      coalesce(t2.ip_dict_name,'互联网') AS appDestDomainName
+    FROM t_res_app t1
+    LEFT JOIN t_dict_ip t2 ON t2.ip_dict_id::TEXT = ANY(regexp_split_to_array(t1.app_dest_domain,','))
+    <include refid="resAppByResApiCountQueryCondition" />
+    <where>
+      <include refid="resAppPageQueryCondition"/>
+    </where>
+    ORDER BY appDestDomainId
+  </select>
+
+  <select id="getResAppQueryConditionSrcDomainSelect"
+    resultType="com.dbappsecurity.aas.module.resources.entity.ResAppSelectVO">
+    SELECT
+    DISTINCT coalesce(t2.ip_dict_id,'-1') AS appSrcDomainId,
+    coalesce(t2.ip_dict_name,'互联网') AS appSrcDomainName
+    FROM t_res_app t1
+    LEFT JOIN t_dict_ip t2 ON t2.ip_dict_id::TEXT = ANY(regexp_split_to_array(t1.app_src_domain,','))
+    <include refid="resAppByResApiCountQueryCondition" />
+    <where>
+      <include refid="resAppPageQueryCondition"/>
+    </where>
+    ORDER BY appSrcDomainId
+  </select>
+
+  <select id="resAppDestDomainAppDistribution"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.CommandDistributionVO">
+    SELECT
+    CASE WHEN t2.ip_dict_id = 0 THEN -1 ELSE t2.ip_dict_id END AS id,
+    CASE WHEN empty(t2.ip_dict_name) = 1 THEN '互联网' ELSE t2.ip_dict_name END AS "name",
+    COUNT(0) AS "value",
+    CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS DECIMAL(6,2)) AS rate
+    FROM t_res_app AS t1
+    LEFT ARRAY JOIN t1.app_dest_domain AS domain_id
+    LEFT JOIN t_dict_ip AS t2 ON toString(t2.ip_dict_id) = domain_id
+    <where>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY id, "name"
+    ORDER BY  "value" DESC
+  </select>
+
+  <select id="resAppRiskLevelAppDistribution"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.CommandDistributionVO">
+    SELECT
+    CASE WHEN t1.policy_fragility_level = 3 THEN '高风险'
+    WHEN t1.policy_fragility_level = 2 THEN '中风险'
+    WHEN t1.policy_fragility_level = 1 THEN '低风险'
+    ELSE '无风险' END AS "name",
+    COUNT(0) AS "value",
+    CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS DECIMAL(6,2)) AS rate
+    FROM t_risk_fragility t1
+    <where>
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY "name"
+    ORDER BY "name" DESC
+  </select>
+
+  <select id="resAppStatusNewDistribution"
+    resultType="com.dbappsecurity.aas.module.report.query.entity.CommandDistributionVO">
+    SELECT
+      CASE t1.app_status
+      WHEN 'pivotal' THEN '关键'
+      WHEN 'unimportant' THEN '不重要'
+      WHEN 'unidentified' THEN '未标识'
+      WHEN 'confirmed' THEN '确认'
+      ELSE '' END AS "name",
+      COUNT(0) AS "value"
+    FROM t_res_app t1
+    <where>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY "name"
+  </select>
+
+  <select id="resAppLifeCycleNewDistribution"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.CommandDistributionVO">
+    SELECT
+      CASE t1.app_life_cycle
+      WHEN 'new' THEN '新发现'
+      WHEN 'active' THEN '活跃'
+      WHEN 'relive' THEN '复活'
+      WHEN 'offline' THEN '疑似下线'
+      ELSE '' END AS "name",
+      COUNT(0) AS "value"
+    FROM t_res_app t1
+    <where>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY "name"
+  </select>
+
+  <select id="resAppRiskPolicyAppDistribution"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.CommandDistributionVO">
+    SELECT
+    t1.policy_fragility_name AS "name",
+    COUNT(0) AS "value",
+    CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS DECIMAL(6,2)) AS rate
+    FROM t_risk_fragility t1
+    <where>
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.policy_fragility_name
+    ORDER BY "name" DESC
+  </select>
+
+  <select id="resAppRiskTop10"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.ResAppRiskTop10VO">
+    SELECT
+      t1.app_id AS appId,
+      t1.app_name_view AS appName,
+      t1.app_status AS appStatus,
+      t1.app_status AS appStatusName,
+      COUNT(DISTINCT t2.api_id) FILTER ( WHERE t2.policy_fragility_level = 1 ) AS resApiLowRiskNum,
+      COUNT(DISTINCT t2.api_id) FILTER ( WHERE t2.policy_fragility_level = 2 ) AS resApiMiddleRiskNum,
+      COUNT(DISTINCT t2.api_id) FILTER ( WHERE t2.policy_fragility_level = 3 ) AS resApiHighRiskNum,
+      COUNT(DISTINCT t2.api_id) AS resApiRiskNum
+    FROM t_res_app t1
+    JOIN t_risk_fragility t2 ON t2.app_id = t1.app_id AND t2.risk_fragility_curr_handle_status != 'excluded'
+    <where>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.app_id, t1.app_name_view, t1.app_status
+    ORDER BY resApiRiskNum DESC
+    LIMIT 10
+  </select>
+
+  <select id="resAppApiRiskPolicyList"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.ReportResAppApiRiskPolicyVO">
+    SELECT
+      t3.api_id AS apiId,
+      t3.api_method AS apiMethod,
+      t3.api_path AS apiUrl,
+      t3.api_life_cycle AS apiLifeCycle,
+      arrayStringConcat(groupUniqArray(t1.policy_fragility_name),',') AS policyFragilityName,
+      arrayStringConcat(groupUniqArray(t1.policy_fragility_level),',') AS policyFragilityLevel,
+      count(0) AS policyFragilityNum
+    FROM t_risk_fragility t1
+    JOIN t_res_api t3 ON t3.api_id = t1.api_id
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+        open="AND t3.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t3.api_id, t3.api_method, t3.api_path, t3.api_life_cycle
+    ORDER BY policyFragilityNum DESC
+  </select>
+
+  <select id="resAppRiskAppList"
+          resultType="com.dbappsecurity.aas.module.report.query.entity.ResAppRiskAppVO">
+    SELECT
+      t1.app_id AS appId,
+      t1.app_domain AS appDomain,
+      t1.app_status AS appStatus,
+      t1.last_active_time AS lastActiveTime,
+      count(t2.policy_fragility_id) AS riskApiNum
+    FROM t_res_app t1
+    LEFT JOIN t_risk_fragility t2 ON t2.app_id = t1.app_id AND t2.risk_fragility_curr_handle_status != 'excluded'
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appLifeCycle,',',0, true, true)"
+        open="AND t1.app_life_cycle IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="query.authAppIdListInCk" open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.app_id,t1.app_domain,t1.app_status,t1.last_active_time
+    ORDER BY riskApiNum DESC
+  </select>
+
+  <select id="findResAppSimplePage"
+          resultType="com.dbappsecurity.aas.module.resources.entity.ResAppVO">
+    SELECT t1.app_id,
+    t1.app_name_view AS app_name,
+    array_to_string(t1.app_ip_port,',') AS app_ip_port,
+    t1.proto_app,
+    t1.discover_time,
+    t1.last_active_time,
+    t1.app_status,
+    t1.app_life_cycle,
+    t1.app_domain
+    FROM t_res_app t1
+    <where>
+      <include refid="resAppPageQueryCondition"/>
+    </where>
+  </select>
+
+  <select id="findResAppIpInfo" resultType="com.dbappsecurity.aas.module.resources.entity.ResAppIpInfo">
+    SELECT
+      t1.app_id,
+      string_agg(t2.app_ip, ',') appIp
+    FROM t_res_app t1
+    join t_res_app_ip_port_relation t2 on t1.app_id = t2.app_id
+    <where>
+      <include refid="resAppPageQueryCondition"/>
+    </where>
+    group by t1.app_id
+  </select>
+
+  <update id="updateActiveTimeById">
+    UPDATE t_res_app
+    SET last_active_time = #{activeTime}
+    WHERE app_id = #{appId}
+  </update>
+
+  <update id="markResAppAsActive">
+    UPDATE t_res_app
+    SET app_life_cycle = 'active'
+    WHERE app_life_cycle != 'relive'
+    AND now()::TIMESTAMP - discover_time::TIMESTAMP > make_interval(days => #{appLifeCycleMarkPeriod})
+    AND now()::TIMESTAMP - last_active_time::TIMESTAMP &lt; make_interval(days => #{appLifeCycleMarkPeriod});
+
+    UPDATE t_res_app
+    SET app_life_cycle = 'active'
+    WHERE app_life_cycle = 'relive'
+    AND now()::TIMESTAMP - discover_time::TIMESTAMP > make_interval(days => #{appLifeCycleMarkPeriod})
+    AND now()::TIMESTAMP - last_relive_time::TIMESTAMP > make_interval(days => #{appLifeCycleMarkPeriod})
+    AND now()::TIMESTAMP - last_active_time::TIMESTAMP &lt; make_interval(days => #{appLifeCycleMarkPeriod})
+  </update>
+
+  <update id="markResAppAsOffline">
+    UPDATE t_res_app
+    SET app_life_cycle = 'offline'
+    WHERE now()::TIMESTAMP - last_active_time::TIMESTAMP > make_interval(days => #{appLifeCycleMarkPeriod})
+  </update>
+
+  <update id="markResAppAsRelive">
+    UPDATE t_res_app
+    SET app_life_cycle = 'relive',
+        last_relive_time = now()
+    WHERE app_life_cycle = 'offline' AND now()::TIMESTAMP - last_active_time::TIMESTAMP &lt; make_interval(days => #{appLifeCycleMarkPeriod})
+  </update>
+
+  <select id="findResAppIdList" resultType="string">
+    SELECT app_id FROM t_res_app
+  </select>
+
+    <select id="findNameByIpPort" resultType="com.dbappsecurity.aas.module.resources.entity.ResApp">
+      SELECT
+        app_id AS appId,
+        app_name_view AS appName,
+        app_domain AS appDomain
+      FROM t_res_app
+        WHERE app_ip_port::TEXT LIKE CONCAT('%',#{ipPort}::TEXT,'%') LIMIT 1
+    </select>
+
+  <select id="findRecentUpdateResAppIdList" resultType="String">
+    SELECT app_id FROM t_res_app WHERE update_time >= #{minUpdateTime}
+  </select>
+
+  <select id="getByIpPort" resultType="com.dbappsecurity.aas.module.resources.entity.ResApp">
+    SELECT t1.*
+    FROM t_res_app t1
+           JOIN t_res_app_ip_port_relation t2 ON t1.app_id = t2.app_id
+    WHERE t2.app_ip = #{appIp}
+      AND t2.app_port = #{appPort}
+  </select>
+
+  <select id="listAppIpPortStreamingByCount" fetchSize="1000" resultSetType="FORWARD_ONLY"
+    resultType="com.dbappsecurity.aas.module.resources.entity.ResAppIpPortRelation">
+    SELECT t2.app_id, t2.app_ip, t2.app_port
+    FROM t_res_app t1
+           JOIN t_res_app_ip_port_relation t2 ON t1.app_id = t2.app_id
+    ORDER BY t1.update_time DESC
+    LIMIT #{count}
+  </select>
+
+  <select id="selectRootAppIds" resultType="java.lang.String">
+    WITH RECURSIVE app_hierarchy AS (
+      SELECT
+        app_id,
+        split_src_app_id
+      FROM t_res_app
+      <where>
+        <foreach collection="appIds" item="i" open="AND app_id IN (" close=")" separator=",">
+          #{i}
+        </foreach>
+      </where>
+
+      UNION ALL
+
+      SELECT
+        t.app_id,
+        t.split_src_app_id
+      FROM t_res_app t
+             JOIN app_hierarchy ah ON t.app_id = ah.split_src_app_id
+    )
+    SELECT
+      DISTINCT app_id
+    FROM app_hierarchy WHERE split_src_app_id IS NULL
+  </select>
+
+  <select id="selectByIdsFromCK" resultType="com.dbappsecurity.aas.module.resources.entity.ResApp">
+    SELECT
+    app_id,
+    toJSONString(app_ip_port) AS app_ip_port
+    FROM pg.t_res_app
+    <where>
+      <foreach collection="appIds" item="i" open="AND app_id IN (" close=")" separator=",">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <select id="selectAppIdListByAppNameViewForUpdate" resultType="long">
+    select
+      app_id
+    from t_res_app
+    where app_name_view = #{appName}
+    for update
+  </select>
+
+  <select id="selectLlmConfig" resultType="com.dbappsecurity.aas.module.resources.entity.ResApp">
+    SELECT
+        t1.raw_key AS app_name,
+        t1.app_id,
+        t2.url_prefix,
+        t2.llm_type
+    FROM t_res_app_hash_key_relation t1
+    JOIN t_res_app t2 ON t2.app_id = t1.app_id AND t2.llm_audit_enable = 1 AND t2.llm_type != ''
+    WHERE raw_key LIKE CONCAT('%_',#{appDefinitionSteps}::text)
+  </select>
+
+  <update id="batchUpdateAppName">
+    update t_res_app
+        set app_name_user = #{newAppName}
+    where app_name_view = #{originalAppName}
+  </update>
+
+</mapper>

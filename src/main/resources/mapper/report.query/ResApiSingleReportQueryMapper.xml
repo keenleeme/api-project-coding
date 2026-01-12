@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.ResApiSingleReportQueryMapper">
+
+  <sql id="apiPathQueryCondition">
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+      <if test="query.apiPathQueryConditionList[0].isApiAudit == -1">
+        AND t1.is_api_audit = -1
+      </if>
+      AND t1.is_api_audit = #{query.apiPathQueryConditionList[0].isApiAudit}
+      AND
+      <foreach collection="query.apiPathQueryConditionList" open="(" item="i" separator="OR" close=")">
+        (
+        <foreach collection="i.resIds" item="apiId" open="t1.api_id IN(" separator="," close=")">
+          #{apiId}
+        </foreach>
+        OR
+        (
+        t1.api_id = 0
+        AND
+        (
+        t1.http_method = #{i.httpMethod}
+        AND (
+        <foreach collection="i.appIdQueryCondition.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR ((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIdQueryCondition.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator=","
+          close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+        <choose>
+          <when
+            test="i.apiPathSegments != null and i.apiPathSegments == '{}' and i.apiPthLength != null and i.apiPthLength == 0">
+            AND t1.api_path_segments = #{i.apiPathSegments}
+          </when>
+          <otherwise>
+            <foreach collection="@cn.hutool.json.JSONUtil@toBean(i.apiPathSegments,@java.util.Map@class).entrySet()"
+              index="key" item="value"
+              open="AND (" separator="AND" close=")">
+              t1.api_path_segments[#{key}] = #{value}
+            </foreach>
+            <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(i.apiPthLength)">
+              AND #{i.apiPthLength} = length(mapKeys(t1.api_path_segments))
+            </if>
+          </otherwise>
+        </choose>
+        )
+        )
+        )
+      </foreach>
+    </if>
+  </sql>
+
+  <sql id="resApiQuery">
+    <if test="startTime">
+      AND t1.event_time >= #{startTime}
+    </if>
+    <if test="endTime">
+      AND t1.event_time &lt;= #{endTime}
+    </if>
+    <include refid="apiPathQueryCondition" />
+    <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.authAppIdQueryConditionList)">
+      <foreach collection="query.authAppIdQueryConditionList" open="AND (" item="i" separator="OR" close=")">
+        (
+        <foreach collection="i.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+          #{iii}
+        </foreach>
+        OR((t1.app_id = 0 OR t1.app_id IS NULL)
+        <foreach collection="i.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator="," close=")">
+          #{ii.ipPortSearch}
+        </foreach>
+        )
+        )
+      </foreach>
+    </if>
+  </sql>
+
+  <select id="findSingleResApiExposedDataTagDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.DataTagNameVO">
+    SELECT
+    data_tag_key AS dataTagName,
+    uniqCombined(data_tag_value) AS dataTagNameNum,
+    round(dataTagNameNum/sum(dataTagNameNum) OVER () * 100, 4) AS dataTagNameRate
+    FROM report_data_tag_values
+    -- FINAL 注释掉FINAL语法，对于重复统计情况不进行处理，正常业务下不应该出现report_data_tag_values数据重复统计问题，添加FINAL对当前sql性能影响过大
+    -- 带上所有查询条件 不含FINAL耗时0.01s 含FINAL耗时 1s
+    ARRAY JOIN data_tag_values AS data_tag_value
+    <where>
+        AND is_api_audit = 1
+        AND event_time_fmt >= toStartOfDay(now() - INTERVAL 7 DAY)
+        AND event_time_fmt &lt; toStartOfDay(now())
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="AND api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+        open="AND app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY data_tag_key
+  </select>
+
+  <select id="findSingleResApiExposedDataTagNumTrend" resultType="com.dbappsecurity.aas.module.audit.log.entity.AlarmLog">
+    SELECT
+    t1.event_time As eventTime,
+    toJSONString(t1.data_tag_hit_details) AS ext7
+    FROM log_audit t1
+    <where>
+      t1.is_api_audit = 1
+      AND notEmpty(t1.data_tag_hit_details)
+      <include refid="resApiQuery" />
+    </where>
+  </select>
+
+  <select id="findSingleResApiVisitNumTrend" resultType="com.dbappsecurity.aas.module.report.query.entity.TrendVO">
+    SELECT
+    toUnixTimestamp(formatDateTime(t2.trend_time,'%Y-%m-%d %H:00:00')) AS trend_time,
+    t2.trend_value
+    FROM (
+    SELECT
+    toStartOfInterval(t1.trend_time_fmt, ${intervalXUnit}) AS trend_time,
+    sum(trend_value) AS trend_value
+    FROM report_visit_num_trend t1 FINAL
+    <where>
+      AND t1.is_api_audit = 1
+      <if test="startTime">
+        AND t1.trend_time_fmt >= fromUnixTimestamp64Micro(CAST(#{startTime}, 'Int64'))
+      </if>
+      <if test="endTime">
+        AND t1.trend_time_fmt &lt;= fromUnixTimestamp64Micro(CAST(#{endTime}, 'Int64'))
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="AND t1.api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.appId,',',0, true, true)"
+        open="AND t1.app_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY trend_time
+    ORDER BY trend_time WITH FILL STEP (${intervalXUnit})
+    )t2
+  </select>
+
+  <select id="findSingleRiskApiLevelDistribution" resultType="com.dbappsecurity.aas.module.report.query.entity.RiskPolicyDistributionVO">
+    SELECT
+    t1.policy_fragility_level riskPolicyLevelName,
+    COUNT(*) riskPolicyNum,
+    CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS DECIMAL(6,2)) AS riskPolicyRate
+    FROM t_risk_fragility t1
+    <where>
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="AND t1.api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.policy_fragility_level
+    ORDER BY t1.policy_fragility_level DESC
+  </select>
+
+  <select id="findSingleRiskApiHandleStatusDistribution" resultType="com.dbappsecurity.aas.module.risk.fragility.entity.RiskFragilityHandleInfoAggregationVO">
+    SELECT
+    t1.risk_fragility_curr_handle_status riskFragilityCurrHandleStatusName,
+    COUNT(*) riskFragilityCurrHandleStatusNum,
+    CAST(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS DECIMAL(6,2)) AS riskFragilityCurrHandleStatusRate
+    FROM t_risk_fragility t1
+    <where>
+      AND t1.risk_fragility_curr_handle_status != 'excluded'
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="AND t1.api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY risk_fragility_curr_handle_status
+    ORDER BY risk_fragility_curr_handle_status
+  </select>
+
+  <select id="findResApiRiskFragilityList" resultType="com.dbappsecurity.aas.module.report.query.entity.ResApiRiskPolicyVO">
+    SELECT
+      t1.risk_fragility_id riskFragilityId,
+      t1.policy_fragility_id policyFragilityId,
+      t1.policy_fragility_name policyFragilityName,
+      t1.policy_fragility_level policyFragilityLevel,
+      t2.policy_fragility_handle_proposal policyFragilityHandleProposal,
+      t1.risk_fragility_curr_handle_status riskFragilityCurrHandleStatus
+    FROM t_risk_fragility t1
+    LEFT JOIN pg.t_policy_fragility t2 ON t1.policy_fragility_id = t2.policy_fragility_id
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.apiId,',',0, true, true)"
+        open="AND t1.api_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      AND risk_fragility_curr_handle_status != 'excluded'
+    </where>
+    ORDER BY t1.policy_fragility_level DESC
+  </select>
+
+</mapper>

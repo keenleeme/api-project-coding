@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppUpdateDataMapper">
+
+  <update id="createBatchPartitionIfNotExists">
+    CREATE TABLE IF NOT EXISTS t_res_app_update_data_p_${batchId}
+      PARTITION OF public.t_res_app_update_data FOR VALUES IN ('${batchId}')
+  </update>
+
+  <update id="batchUpdateResApp">
+    UPDATE t_res_app t
+    SET app_name = COALESCE(s.app_name, t.app_name),
+      proto_app = COALESCE(s.proto_app, t.proto_app),
+      app_ip_port = COALESCE(s.app_ip_port, t.app_ip_port),
+      app_dest_domain = COALESCE(s.app_dest_domain, t.app_dest_domain),
+      app_src_domain = COALESCE(s.app_src_domain, t.app_src_domain),
+      app_visit_num = COALESCE(s.app_visit_num, t.app_visit_num),
+      last_active_time = COALESCE(s.last_active_time, t.last_active_time),
+      req_data_tag_name = COALESCE(s.req_data_tag_name, t.req_data_tag_name),
+      rsp_data_tag_name = COALESCE(s.rsp_data_tag_name, t.rsp_data_tag_name),
+      is_depart_frontier = COALESCE(s.is_depart_frontier, t.is_depart_frontier),
+      is_depart_security_domain = COALESCE(s.is_depart_security_domain, t.is_depart_security_domain),
+      is_scanning_assets = COALESCE(s.is_scanning_assets, t.is_scanning_assets),
+      update_time = COALESCE(s.update_time, t.update_time)
+      FROM (
+        SELECT * FROM t_res_app_update_data
+        WHERE batch_id = #{batchId}
+        ORDER BY app_id ASC
+        LIMIT #{limit} OFFSET #{offset}
+      ) s
+    WHERE t.app_id = s.app_id
+  </update>
+
+  <update id="dropBatchPartition">
+    DROP TABLE IF EXISTS t_res_app_update_data_p_${batchId}
+  </update>
+
+</mapper>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAccountPersonRelateMapper">
+
+  <select id="generateResAccountPerson"
+    resultType="com.dbappsecurity.aas.module.resources.entity.ResAccountPersonRelate">
+    SELECT
+    t1.account_id,
+    t2.person_id
+    FROM t_res_account t1
+    JOIN (
+    SELECT DISTINCT person_id,unnest(array_remove(regexp_split_to_array(person_account,','),'')) AS account_value
+    FROM t_dict_person
+    <where>
+      person_account != '' AND person_account IS NOT NULL
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(personIds)">
+        <foreach collection="personIds" open="AND person_id IN(" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    ) t2 ON t2.account_value = t1.account_value
+  </select>
+
+
+  <select id="generateResAccountPersonByAccountIds"
+    resultType="com.dbappsecurity.aas.module.resources.entity.ResAccountPersonRelate">
+    SELECT t1.account_id,
+           t2.person_id
+    FROM t_res_account t1
+    <!-- TODO 这里有性能风险，把人员表全表扫描了，但人员表一般不会特别多，所以短期暂不处理 -->
+           JOIN (SELECT DISTINCT person_id,
+                                 unnest(array_remove(regexp_split_to_array(person_account, ','), '')) AS account_value
+                 FROM t_dict_person
+                 WHERE person_account != ''
+                   AND person_account IS NOT NULL) t2
+                ON t2.account_value = t1.account_value
+    <where>
+      t1.account_id IN
+      <foreach collection="accountIds" open="(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+
+  <insert id="insertResAccountPersonIgnoreConflict">
+    INSERT INTO "t_res_account_person_relate"
+    ("id", "account_id", "person_id", "create_time", "update_time", "deleted")
+    VALUES
+      <foreach collection="accountPersonRelates" item="accountPersonRelate" separator="," >
+        (#{accountPersonRelate.id}, #{accountPersonRelate.accountId}, #{accountPersonRelate.personId}, NOW(), NOW(), 0)
+      </foreach>
+    ON CONFLICT DO NOTHING
+  </insert>
+
+</mapper>

@@ -1,0 +1,11 @@
+logging:
+  config: classpath:log4j2-prod.xml
+
+
+spring:
+  sql:
+    init:
+      data-locations: file:/aas/rule/system_rule/pre/delete.sql,file:/aas/rule/system_rule/*.sql
+      continue-on-error: true
+      mode: always
+      encoding: UTF-8

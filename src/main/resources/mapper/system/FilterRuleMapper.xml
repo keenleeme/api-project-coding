@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.system.filterRule.mapper.FilterRuleMapper">
+  <select id="findFilterRulePages"
+          resultType="com.dbappsecurity.aas.module.system.filterRule.entity.FilterRuleVO">
+    SELECT
+    filter_rule_id,
+    filter_rule_name,
+    filter_rule_comment,
+    filter_rule_status,
+    proto_app,
+    filter_rule_class,
+    filter_rule_config,
+    filter_rule_config_expression,
+    filter_rule_source,
+    filter_rule_type
+    FROM t_filter_rule
+    <where>
+      <if test="query.filterRuleType != null">
+        AND filter_rule_type = #{query.filterRuleType}
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.filterRuleId,',',0, true, true)"
+               open="AND filter_rule_id IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.filterRuleName)">
+        AND filter_rule_name LIKE CONCAT('%', #{query.filterRuleName}::TEXT, '%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.filterRuleComment)">
+        AND filter_rule_comment LIKE CONCAT('%', #{query.filterRuleComment}::TEXT, '%')
+      </if>
+      <if test="query.filterRuleStatus != null">
+        AND filter_rule_status = #{query.filterRuleStatus}
+      </if>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.protoApp,',',0, true, true)"
+               open="AND proto_app IN(" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.filterRuleClass)">
+        AND filter_rule_class = #{query.filterRuleClass}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.filterRuleSource)">
+        AND filter_rule_source = #{query.filterRuleSource}
+      </if>
+    </where>
+    ORDER BY filter_rule_source ASC, create_time DESC
+  </select>
+
+  <update id="updateFilterRuleStatus">
+    UPDATE t_filter_rule
+    SET filter_rule_status = #{filterRuleStatus},
+    update_time = NOW()
+    WHERE filter_rule_id IN
+    <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(filterRuleId,',',0, true, true)"
+             open="(" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+  </update>
+
+  <select id="findWhiteFilterRuleList" resultType="com.dbappsecurity.aas.module.system.filterRule.entity.FilterRuleForResourceBO">
+    SELECT
+      filter_rule_id filterRuleId,
+      filter_rule_name filterRuleName,
+      filter_rule_class filterRuleClass,
+      filter_rule_config::TEXT filterRuleConfig,
+      filter_rule_config_expression filterRuleConfigExpression,
+      proto_app protoApp
+    FROM t_filter_rule
+    WHERE filter_rule_class = 'white' AND filter_rule_status = 1
+  </select>
+
+  <update id="updateFilterRuleWhenSwitchDataEyeVersion">
+    update t_filter_rule set filter_rule_status = 0 where filter_rule_type = 'aas';
+    update t_filter_rule set filter_rule_status = 1 where filter_rule_type = 'dataEye'
+  </update>
+</mapper>

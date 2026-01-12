@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppFileRelateMapper">
+  <insert id="insertOrUpdate">
+    INSERT INTO t_res_app_file_relate(
+      id, app_id, file_res_id
+    )
+    <foreach collection="appFileRelates" item="i" open="VALUES" separator=",">
+      (
+          #{i.id},
+          #{i.appId},
+          #{i.fileResId}
+      )
+    </foreach>
+    ON CONFLICT("app_id","file_res_id")
+    DO UPDATE SET update_time = now()
+    WHERE t_res_app_file_relate.app_id = excluded.app_id AND t_res_app_file_relate.file_res_id = excluded.file_res_id
+  </insert>
+</mapper>

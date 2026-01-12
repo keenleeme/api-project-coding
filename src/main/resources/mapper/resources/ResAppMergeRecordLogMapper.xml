@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppMergeRecordLogMapper">
+  <select id="findMergeAppIds" resultType="java.lang.String">
+    WITH RECURSIVE app_merge_parent AS (
+      SELECT
+        src_app_id,
+        target_app_id
+      FROM t_res_app_merge_record_log
+      <where>
+        <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(appIds)">
+          <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(appIds,',',0, true, true)"
+            open="AND target_app_id IN(" separator="," close=")" item="i">
+            #{i}
+          </foreach>
+        </if>
+      </where>
+
+      UNION ALL
+
+      SELECT
+        t1.src_app_id,
+        t1.target_app_id
+      FROM t_res_app_merge_record_log t1
+             JOIN app_merge_parent t2 ON t2.src_app_id = t1.target_app_id
+      )
+    SELECT src_app_id FROM app_merge_parent
+  </select>
+  <select id="findMergeAppIdsFromCK" resultType="java.lang.String">
+    WITH RECURSIVE app_merge_parent AS (
+      SELECT
+        src_app_id,
+        target_app_id
+      FROM pg.t_res_app_merge_record_log
+      WHERE target_app_id = #{appId}
+
+      UNION ALL
+
+      SELECT
+        t1.src_app_id,
+        t1.target_app_id
+      FROM pg.t_res_app_merge_record_log t1
+             JOIN app_merge_parent t2 ON t2.src_app_id = t1.target_app_id
+    )
+    SELECT src_app_id FROM app_merge_parent
+  </select>
+
+  <select id="findFinalMergeAppIds" resultType="java.lang.String">
+    WITH RECURSIVE app_merge_tree AS (
+      SELECT
+        src_app_id,
+        target_app_id,
+        1 AS level
+      FROM t_res_app_merge_record_log
+      <where>
+        <foreach collection="appIds" item="i" open="AND src_app_id IN(" separator="," close=")">
+          #{i}
+        </foreach>
+      </where>
+      UNION ALL
+
+      SELECT
+        t1.src_app_id,
+        t2.target_app_id,
+        t1.level+1 AS level
+      FROM app_merge_tree t1
+             JOIN t_res_app_merge_record_log t2 ON t1.target_app_id = t2.src_app_id
+    )
+    SELECT DISTINCT t1.target_app_id
+    FROM (
+           SELECT DISTINCT ON(src_app_id) target_app_id FROM app_merge_tree ORDER BY src_app_id,level DESC
+         ) t1;
+  </select>
+
+  <resultMap id="appMergeEvent" type="com.dbappsecurity.aas.event.ResAppMergeEvent">
+    <result column="toAppId" property="toAppId" jdbcType="VARCHAR"/>
+    <result column="fromAppIds" property="fromAppIds" typeHandler="com.dbappsecurity.aas.module.resources.entity.json.ListStrTypeHandler"></result>
+  </resultMap>
+
+  <select id="findMergeEventList" resultType="com.dbappsecurity.aas.event.ResAppMergeEvent"
+  resultMap="appMergeEvent">
+    SELECT
+      target_app_id AS toAppId,
+      app_merge_event_id,
+      to_json(array_agg(src_app_id::text)) AS fromAppIds
+    FROM t_res_app_merge_record_log
+    <where>
+      AND create_time >= now() - INTERVAL '${hours} HOUR'
+    </where>
+    GROUP BY target_app_id,app_merge_event_id
+    ORDER BY app_merge_event_id
+  </select>
+</mapper>

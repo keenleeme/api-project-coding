@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.report.query.mapper.TotalCountReportQueryMapper">
+
+  <select id="apiAccessIpCount" resultType="java.lang.Long">
+    SELECT
+    COUNT(DISTINCT t1.sip)
+    FROM log_audit t1
+    <where>
+      <if test="startTime">
+        AND t1.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t1.event_time &lt;= #{endTime}
+      </if>
+      <foreach collection="apiIdList" close=")" separator="," open="AND t1.api_id IN (" item="i">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+  <select id="apiAlarmCount" resultType="java.lang.Long">
+    SELECT
+    COUNT()
+    FROM log_alarm t1
+    <where>
+      <if test="startTime">
+        AND t1.event_time >= #{startTime}
+      </if>
+      <if test="endTime">
+        AND t1.event_time &lt;= #{endTime}
+      </if>
+      <foreach collection="apiIdList" close=")" separator="," open="AND t1.api_id IN (" item="i">
+        #{i}
+      </foreach>    </where>
+  </select>
+
+</mapper>

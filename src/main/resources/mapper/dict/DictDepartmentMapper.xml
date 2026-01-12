@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.dict.department.mapper.DictDepartmentMapper">
+  <select id="findDictDepartmentAllList"
+    resultType="com.dbappsecurity.aas.module.dict.department.entity.DictDepartmentVO">
+    SELECT
+        t1.department_id,
+        t1.department_name,
+        t1.department_parent_id,
+        t1.department_id AS departmentPath
+    FROM t_dict_department t1
+  </select>
+
+  <select id="findUpDownList"
+    resultType="com.dbappsecurity.aas.module.dict.department.entity.DictDepartment">
+    WITH RECURSIVE nodes AS(
+    SELECT t1.* FROM t_dict_department t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(idList)">
+        <foreach collection="idList" open="AND t1.department_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+    UNION
+    SELECT t1.* FROM t_dict_department t1, nodes t2
+    <where>
+      <choose>
+        <when test="upDown == 'up'">
+          t1.department_id = t2.department_parent_id
+        </when>
+        <when test="upDown == 'down'">
+          t1.department_parent_id = t2.department_id
+        </when>
+        <otherwise>
+          t1.department_parent_id = t2.department_id
+        </otherwise>
+      </choose>
+    </where>
+    )
+    SELECT t1.* FROM nodes t1
+  </select>
+
+  <select id="getUpPath" resultType="String">
+    WITH RECURSIVE nodes(department_id,department_name,department_parent_id,depth,flag) AS (
+    SELECT t1.department_id,t1.department_name,t1.department_parent_id, 0 , CONCAT(t1.department_name,GEN_RANDOM_UUID())
+    FROM t_dict_department t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(idList)">
+        <foreach collection="idList" open="AND t1.department_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+    </where>
+
+    UNION
+
+    SELECT t1.department_id,t1.department_name,t1.department_parent_id, depth+1,flag FROM t_dict_department t1, nodes t2
+    WHERE t1.department_id = t2.department_parent_id
+    ),
+    t_order AS (
+    SELECT t1.* FROM nodes t1 ORDER BY t1.department_id ASC
+    ),
+    t_group AS(
+    SELECT t.* FROM( SELECT STRING_AGG(t1.department_name, '/') AS path FROM t_order t1 GROUP BY flag ) t ORDER BY t.path
+    )
+    SELECT STRING_AGG(path, ',') FROM t_group
+  </select>
+
+  <select id="findDictDepartmentsRelatedResAccount" resultType="com.dbappsecurity.aas.module.dict.department.entity.DictDepartment">
+    SELECT DISTINCT
+      t5.department_id,
+      t5.department_name,
+      t5.department_parent_id
+    FROM
+      t_res_account t1
+      JOIN t_res_account_person_relate t2 ON t1.account_id = t2.account_id
+      JOIN t_dict_person t3 ON t2.person_id = t3.person_id
+      JOIN t_person_department_relation t4 ON t3.person_id = t4.person_id
+      JOIN t_dict_department t5 ON t4.department_id = t5.department_id
+  </select>
+
+  <select id="findResAccountValueListByDictDepartmentIds" resultType="string">
+    SELECT DISTINCT
+      t1.account_value
+    FROM
+      t_res_account t1
+      JOIN t_res_account_person_relate t2 ON t1.account_id = t2.account_id
+      JOIN t_dict_person t3 ON t2.person_id = t3.person_id
+      JOIN t_person_department_relation t4 ON t3.person_id = t4.person_id
+      JOIN t_dict_department t5 ON t4.department_id = t5.department_id
+    WHERE t5.department_id IN
+    <foreach collection="idList" open=" (" separator="," close=")" item="i">
+      #{i}
+    </foreach>
+  </select>
+
+</mapper>

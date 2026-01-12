@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppIpPortRelationMapper">
+  <insert id="insertBatchOnConflictDoNothing">
+    INSERT INTO t_res_app_ip_port_relation (
+      app_ip_port_relation_id, app_id, app_port, app_ip, create_time, update_time, deleted
+    )
+    VALUES
+    <foreach collection="relations" item="relation" separator=",">
+      (
+        #{relation.appIpPortRelationId}, #{relation.appId}, #{relation.appPort}, #{relation.appIp}, NOW(), NOW(), 0
+      )
+    </foreach>
+    ON CONFLICT (app_id, app_ip, app_port) DO NOTHING
+  </insert>
+  <select id="listResAppIpPortRelationStreaming" fetchSize="1000" resultSetType="FORWARD_ONLY"
+  resultType="com.dbappsecurity.aas.module.resources.entity.ResAppIpPortRelation">
+    SELECT app_ip,app_port,app_id FROM t_res_app_ip_port_relation
+    <where>
+      <foreach collection="ipPorts" item="i" open="AND CONCAT(app_ip,'_',app_port::text) IN(" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </select>
+</mapper>

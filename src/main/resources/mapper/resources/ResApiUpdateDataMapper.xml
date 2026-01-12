@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResApiUpdateDataMapper">
+
+  <update id="createBatchPartitionIfNotExists">
+    CREATE TABLE IF NOT EXISTS t_res_api_update_data_p_${batchId} PARTITION OF public.t_res_api_update_data FOR VALUES IN ('${batchId}')
+  </update>
+
+  <update id="batchUpdateResApiNoRepeatDataVolume">
+    UPDATE t_res_api t1
+    SET api_no_repeat_data_volume = t2.api_no_repeat_data_volume,
+      update_time = t2.update_time
+      FROM (
+        SELECT * FROM t_res_api_update_data
+        WHERE batch_id = #{batchId}
+        ORDER BY api_id ASC
+        LIMIT #{limit} OFFSET #{offset}
+      ) t2
+    WHERE t1.api_id = t2.api_id
+  </update>
+
+  <update id="batchUpdateResApi">
+    UPDATE t_res_api t1
+    SET last_active_time = t2.last_active_time,
+      req_data_tag_name = t2.req_data_tag_name,
+      rsp_data_tag_name = t2.rsp_data_tag_name,
+      api_content_type = t2.api_content_type,
+      api_visit_num = t2.api_visit_num,
+      api_dest_domain = t2.api_dest_domain,
+      api_src_domain = t2.api_src_domain,
+      api_type = t2.api_type,
+      is_depart_frontier = t2.is_depart_frontier,
+      is_depart_security_domain = t2.is_depart_security_domain,
+      is_scanning_assets = t2.is_scanning_assets,
+      update_time = t2.update_time
+      FROM (
+        SELECT * FROM t_res_api_update_data
+        WHERE batch_id = #{batchId}
+        ORDER BY api_id ASC
+        LIMIT #{limit} OFFSET #{offset}
+      ) t2
+    WHERE t1.api_id = t2.api_id
+  </update>
+
+  <update id="dropBatchPartition">
+    DROP TABLE IF EXISTS t_res_api_update_data_p_${batchId}
+  </update>
+
+</mapper>

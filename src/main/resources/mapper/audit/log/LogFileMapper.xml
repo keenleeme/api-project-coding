@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.audit.log.mapper.LogFileMapper">
+  <select id="findLogFilePage" resultType="com.dbappsecurity.aas.module.audit.log.entity.LogFileVO">
+    SELECT
+    t1.audit_id,
+    t1.file_id,
+    t1.event_time,
+    t1.proto_trans,
+    t1.proto_app,
+    t1.ethx,
+    t1.session_id,
+    t1.vlan_id,
+    t1.smac,
+    t1.sip,
+    t1.src_trans_ip,
+    t1.sport,
+    t1.http_method,
+    t1.req_domain,
+    t1.req_url,
+    t1.req_line,
+    t1.rsp_line,
+    t1.user_agent,
+    t1.xff,
+    t1.login_user,
+    toJSONString(t1.api_path_segments) AS api_path_segments,
+    t1.api_type,
+    t1.req_len,
+    toJSONString(t1.req_header_all) AS req_header_all,
+    t1.req_body,
+    t1.dmac,
+    t1.dip,
+    t1.dport,
+    t1.rsp_len,
+    toJSONString(t1.rsp_header_all) AS rsp_header_all,
+    t1.rsp_body,
+    t1.rsp_code,
+    t1.rsp_time,
+    t1.rsp_success,
+    t1.content_type,
+    t1.file_name,
+    t1.file_type,
+    t1.file_op_type,
+    t1.file_size,
+    t1.file_md5,
+    t1.file_sha256,
+    t1.is_alarm,
+    toJSONString(t1.data_tag_level) AS data_tag_level,
+    t1.data_level,
+    t1.tenant_id,
+    t1.ext1,
+    t1.ext2,
+    t1.ext3,
+    t1.ext4,
+    t1.ext5,
+    t1.ext6,
+    toJSONString(t1.ext7) AS ext7
+    FROM log_file t1
+    <where>
+      <if test="query.startTime">
+        AND t1.event_time >= #{query.startTime}
+      </if>
+      <if test="query.endTime">
+        AND t1.event_time &lt;= #{query.endTime}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sessionId)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.sessionId,',',0, true, true)"
+          open="t1.session_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.auditLogId)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.auditLogId,',',0, true, true)"
+          open="t1.audit_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileLogId)">
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.fileLogId,',',0, true, true)"
+          open="AND t1.file_id IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.protoApp)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.protoApp,',',0, true, true)"
+          open="t1.proto_app IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.dip)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.dip,',',0, true, true)"
+          open="t1.dip IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.sip)">
+        AND
+        <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.sip,',',0, true, true)"
+          open="t1.sip IN(" separator="," close=")" item="i">
+          #{i}
+        </foreach>
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileSizeGe)">
+        AND t1.file_size >= #{query.fileSizeGe}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileSizeLe)">
+        AND t1.file_size &lt;= #{query.fileSizeLe}
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.fileName)">
+        <bind name="fileNameNoSpaces" value='@org.apache.commons.lang3.StringUtils@replaceAll(query.fileName,"\\s+","|")'/>
+        AND t1.file_name LIKE concat('%', #{fileNameNoSpaces}, '%')
+      </if>
+      <choose>
+        <when test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.loginUser)">
+          AND (
+          <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.loginUser,',',0, true, true)"
+            open="t1.login_user IN(" separator="," close=")" item="i">
+            #{i}
+          </foreach>
+          <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.isUnknownLoginUser)">
+            <choose>
+              <when
+                test="query.isUnknownLoginUser == @com.dbappsecurity.aas.module.audit.log.entity.enums.YesNoEnum@YES">
+                OR 1 = empty(trimBoth(t1.login_user))
+              </when>
+              <otherwise>
+                OR 0 = empty(trimBoth(t1.login_user))
+              </otherwise>
+            </choose>
+          </if>
+          )
+        </when>
+        <otherwise>
+          <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(query.isUnknownLoginUser)">
+            <choose>
+              <when
+                test="query.isUnknownLoginUser == @com.dbappsecurity.aas.module.audit.log.entity.enums.YesNoEnum@YES">
+                AND 1 = empty(trimBoth(t1.login_user))
+              </when>
+              <otherwise>
+                AND 0 = empty(trimBoth(t1.login_user))
+              </otherwise>
+            </choose>
+          </if>
+        </otherwise>
+      </choose>
+    </where>
+  </select>
+</mapper>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.datatag.mapper.DataTagCategoryMapper">
+
+  <select id="findDataTagCategorySelect" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagCategorySelectVO">
+    SELECT
+        t1.data_tag_category_id dataTagCategoryId,
+        t1.data_tag_category_name dataTagCategoryName
+    FROM t_data_tag_category t1
+    LEFT JOIN t_data_tag_classification_template t2 ON t1.data_tag_classification_template_id = t2.data_tag_classification_template_id
+    WHERE t1.data_tag_classification_template_id IS NULL OR t2.data_tag_classification_template_status = 'enable'::TEXT
+  </select>
+
+  <select id="findDataTagCategoryId" resultType="com.dbappsecurity.aas.module.datatag.entity.DataTagCategoryGradeRelation">
+    SELECT
+      t1.data_tag_category_id,
+      t1.data_tag_grade_id
+    FROM t_data_tag_category_grade_relation t1
+    LEFT JOIN t_data_tag_category t2 on t1.data_tag_category_id = t2.data_tag_category_id
+    WHERE t2.data_tag_classification_template_id = #{templateId}
+    AND t1.data_tag_id= #{dataTagId}
+    ORDER BY t1.create_time DESC
+    LIMIT 1
+  </select>
+
+</mapper>

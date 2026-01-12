@@ -1,0 +1,716 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.resources.mapper.ResAppMergeSyncMapper">
+
+  <insert id="insertResAppFromPg">
+    INSERT INTO t_res_app (
+    app_id, app_name, app_name_user,app_name_view,
+    app_ip_port,proto_app,app_main_class,app_sub_class,app_life_cycle,app_domain,
+    app_dest_domain,app_src_domain,app_visit_num,discover_time,last_active_time,
+    last_relive_time,req_data_tag_name,rsp_data_tag_name,app_status,is_depart_frontier,
+    is_depart_security_domain,is_scanning_assets,url_prefix,split_src_app_id,llm_audit_enable,
+    llm_type,is_internet_app_dest_domain,is_internet_app_src_domain,api_num,api_scanning_num
+    )
+    WITH (SELECT groupArray(toString(ip_dict_id)) FROM pg.t_dict_ip) AS dict_ip_ids
+    SELECT
+      t1.app_id,
+      t1.app_name,
+      t1.app_name_user,
+      t1.app_name_view,
+      t1.app_ip_port,
+      arrayFilter(x -> x != '' AND x IS NOT NULL, splitByChar(',',coalesce(t1.proto_app,''))) AS proto_app,
+      t1.app_main_class,
+      t1.app_sub_class,
+      t1.app_life_cycle,
+      t1.app_domain,
+      arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.app_dest_domain,''))) AS app_dest_domain,
+      arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.app_src_domain,''))) AS app_src_domain,
+      t1.app_visit_num,
+      t1.discover_time,
+      t1.last_active_time,
+      t1.last_relive_time,
+      arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.req_data_tag_name,''))) AS req_data_tag_name,
+      arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.rsp_data_tag_name,''))) AS rsp_data_tag_name,
+      t1.app_status,
+      t1.is_depart_frontier,
+      t1.is_depart_security_domain,
+      t1.is_scanning_assets,
+      t1.url_prefix,
+      t1.split_src_app_id,
+      t1.llm_audit_enable,
+      t1.llm_type,
+      -- 应用部署域是否为互联网
+      (length(app_dest_domain) = 0 OR NOT hasAny(app_dest_domain,dict_ip_ids)) AS is_internet_app_dest_domain,
+      -- 应用访问域是否为互联网
+      (length(app_src_domain) = 0 OR NOT hasAny(app_src_domain,dict_ip_ids)) AS is_internet_app_src_domain,
+      -- 应用关联的非扫描API数量
+      coalesce(t2.api_num,0) AS api_num,
+      -- 应用关联的扫描API数量
+      coalesce(t2.api_scanning_num,0) AS api_scanning_num
+    FROM pg.t_res_app t1
+           LEFT JOIN (
+      SELECT
+        t1.app_id,
+        COUNT(DISTINCT t2.api_id) FILTER (WHERE t2.is_scanning_assets = 0) AS api_num,
+        COUNT(DISTINCT t2.api_id) FILTER (WHERE t2.is_scanning_assets = 1) AS api_scanning_num
+      FROM pg.t_res_app t1
+             LEFT JOIN pg.t_res_api t2 ON t2.app_id = t1.app_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+      GROUP BY t1.app_id
+    ) t2 ON t2.app_id = t1.app_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertResApiFromPg">
+    INSERT INTO t_res_api (
+    api_id,api_name,api_method,api_path,app_id,api_life_cycle,api_content_type,api_dest_domain,
+    api_visit_num,api_risk_fragility_count,discover_time,last_active_time,last_relive_time,req_data_tag_name,rsp_data_tag_name,
+    api_src_domain,api_no_repeat_data_volume,api_class,api_type,is_depart_frontier,is_depart_security_domain,is_scanning_assets,
+    ai_interpretation_is_api,ai_interpretation_business_type,ai_interpretation_business_data,policy_fragility_id,policy_fragility_name,
+    policy_fragility_level,is_internet_api_dest_domain,is_internet_api_src_domain
+    )
+    WITH (SELECT groupArray(toString(ip_dict_id)) FROM pg.t_dict_ip) AS dict_ip_ids
+    SELECT
+      t1.api_id,
+      argMax(t1.api_name,t1.api_id) AS api_name,
+      argMax(t1.api_method,t1.api_id) AS api_method,
+      argMax(t1.api_path,t1.api_id) AS api_path,
+      argMax(t1.app_id,t1.api_id) AS app_id,
+      argMax(t1.api_life_cycle,t1.api_id) AS api_life_cycle,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.api_content_type,''))),t1.api_id) AS api_content_type,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.api_dest_domain,''))),t1.api_id) AS api_dest_domain,
+      argMax(t1.api_visit_num,t1.api_id) AS api_visit_num,
+      argMax(t1.api_risk_fragility_count,t1.api_id) AS api_risk_fragility_count,
+      argMax(t1.discover_time,t1.api_id) AS discover_time,
+      argMax(t1.last_active_time,t1.api_id) AS last_active_time,
+      argMax(t1.last_relive_time,t1.api_id) AS last_relive_time,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.req_data_tag_name,''))),t1.api_id) AS req_data_tag_name,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.rsp_data_tag_name,''))),t1.api_id) AS rsp_data_tag_name,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.api_src_domain,''))),t1.api_id) AS api_src_domain,
+      argMax(t1.api_no_repeat_data_volume,t1.api_id) AS api_no_repeat_data_volume,
+      argMax(t1.api_class,t1.api_id) AS api_class,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.api_type,''))),t1.api_id) AS api_type,
+      argMax(t1.is_depart_frontier,t1.api_id) AS is_depart_frontier,
+      argMax(t1.is_depart_security_domain,t1.api_id) AS is_depart_security_domain,
+      argMax(t1.is_scanning_assets,t1.api_id) AS is_scanning_assets,
+      argMax(t1.ai_interpretation_is_api,t1.api_id) AS ai_interpretation_is_api,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.ai_interpretation_business_type,''))),t1.api_id) AS ai_interpretation_business_type,
+      argMax(arrayFilter(x -> x != '' AND x IS NOT NULL,splitByChar(',',coalesce(t1.ai_interpretation_business_data,''))),t1.api_id) AS ai_interpretation_business_data,
+      arrayFilter(x->x IS NOT NULL AND x!=0,groupArray(t2.policy_fragility_id)) AS policy_fragility_id,
+      arrayFilter(x->x IS NOT NULL AND empty(x)=0,groupArray(t2.policy_fragility_name)) AS policy_fragility_name,
+      arrayFilter(x-> x IS NOT NULL AND x !=0,groupArray(t2.policy_fragility_level)) AS policy_fragility_level,
+      -- 应用部署域是否为互联网
+      (length(api_dest_domain) = 0 OR NOT hasAny(api_dest_domain,dict_ip_ids)) AS is_internet_api_dest_domain,
+      -- 应用访问域是否为互联网
+      (length(api_src_domain) = 0 OR NOT hasAny(api_src_domain,dict_ip_ids)) AS is_internet_api_src_domain
+    FROM pg.t_res_api t1
+    LEFT JOIN pg.t_risk_fragility t2 ON t2.api_id = t1.api_id AND t2.risk_fragility_curr_handle_status != 'excluded'
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY t1.api_id
+  </insert>
+
+  <insert id="insertRiskBehaviorIpPortRelation">
+    INSERT INTO t_risk_behavior_ip_port_relation (
+     risk_behavior_ip_port_relation_id,risk_behavior_id,app_id,app_ip,app_port
+    )
+    SELECT
+        t1.risk_behavior_ip_port_relation_id,
+        t1.risk_behavior_id,
+        t1.app_id,
+        t1.app_ip,
+        t1.app_port
+    FROM pg.t_risk_behavior_ip_port_relation t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertResAppFileRelate">
+    INSERT INTO t_res_app_file_relate (
+    id,app_id,file_res_id
+    )
+    SELECT
+    t1.id,
+    t1.app_id,
+    t1.file_res_id
+    FROM pg.t_res_app_file_relate t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertResAccount">
+    INSERT INTO t_res_account (
+    account_id,account_value,account_comment,account_life_cycle,
+    app_id,req_data_tag_name,rsp_data_tag_name,discover_time,last_active_time,
+    last_relive_time,is_depart_frontier,is_depart_security_domain,is_valid_login_user
+    )
+    SELECT
+    t1.account_id,
+    t1.account_value,
+    t1.account_comment,
+    t1.account_life_cycle,
+    t1.app_id,
+    t1.req_data_tag_name,
+    t1.rsp_data_tag_name,
+    t1.discover_time,
+    t1.last_active_time,
+    t1.last_relive_time,
+    t1.is_depart_frontier,
+    t1.is_depart_security_domain,
+    t1.is_valid_login_user
+    FROM pg.t_res_account t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertRiskFragility">
+    INSERT INTO t_risk_fragility (
+    risk_fragility_id,app_id,api_id,policy_fragility_id,policy_fragility_name,policy_fragility_level,
+    discover_time,last_active_time,risk_fragility_curr_handle_status,api_class,
+    ai_interpretation_is_malicious,ai_interpretation_is_success,risk_fragility_rsp_success
+    )
+    SELECT
+    t1.risk_fragility_id,
+    t1.app_id,
+    t1.api_id,
+    t1.policy_fragility_id,
+    t1.policy_fragility_name,
+    t1.policy_fragility_level,
+    t1.discover_time,
+    t1.last_active_time,
+    t1.risk_fragility_curr_handle_status,
+    t2.api_class,
+    t1.ai_interpretation_is_malicious,
+    t1.ai_interpretation_is_success,
+    t1.risk_fragility_rsp_success
+    FROM pg.t_risk_fragility t1
+    LEFT JOIN pg.t_res_api t2 ON t2.api_id = t1.api_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertRiskBehavior">
+    INSERT INTO t_risk_behavior (
+    risk_behavior_id,alarm_id,policy_behavior_id,policy_behavior_name,policy_behavior_level,
+    risk_behavior_body_info,risk_behavior_body_class,risk_behavior_hit_num,risk_behavior_data_tag_num,
+    risk_behavior_req_data_tag_name,risk_behavior_rsp_data_tag_name,risk_behavior_sip_region_name,
+    risk_behavior_curr_handle_status,discover_time,last_active_time,ai_interpretation_analysis_conclusion                             
+    )
+    SELECT
+      t1.risk_behavior_id,
+      t1.alarm_id,
+      t1.policy_behavior_id,
+      t1.policy_behavior_name,
+      t1.policy_behavior_level,
+      t1.risk_behavior_body_info,
+      t1.risk_behavior_body_class,
+      t1.risk_behavior_hit_num,
+      t1.risk_behavior_data_tag_num,
+      t1.risk_behavior_req_data_tag_name,
+      t1.risk_behavior_rsp_data_tag_name,
+      t1.risk_behavior_sip_region_name,
+      t1.risk_behavior_curr_handle_status,
+      t1.discover_time,
+      t1.last_active_time,
+      t1.ai_interpretation_analysis_conclusion
+    FROM pg.t_risk_behavior t1
+    JOIN pg.t_risk_behavior_ip_port_relation t2 ON t2.risk_behavior_id = t1.risk_behavior_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t2.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+  
+  <insert id="insertRiskBehaviorApiRelation">
+    INSERT INTO t_risk_behavior_res_api_relation(
+    risk_behavior_res_api_relation_id,risk_behavior_id,api_id,
+    create_time,update_time,deleted
+    )
+    SELECT
+    t4.risk_behavior_res_api_relation_id,
+    t4.risk_behavior_id,
+    t4.api_id,
+    t4.create_time,
+    t4.update_time,
+    t4.deleted
+    FROM pg.t_risk_behavior_ip_port_relation t2
+    JOIN pg.t_risk_behavior t3 ON t3.risk_behavior_id = t2.risk_behavior_id
+    JOIN pg.t_risk_behavior_res_api_relation t4 ON t4.risk_behavior_id = t2.risk_behavior_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t2.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertReportRiskFragilityDistribution">
+    INSERT INTO report_risk_fragility_distribution(
+    risk_fragility_id,policy_fragility_id,policy_fragility_name,
+    policy_fragility_level,discover_time,last_active_time,api_id,
+    app_status,api_path,app_id,app_name_view,risk_fragility_curr_handle_status,
+    risk_fragility_rsp_success,ai_interpretation_is_malicious,ai_interpretation_is_success,
+    api_src_domain_arr,api_dest_domain_arr,req_data_tag_name_arr,rsp_data_tag_name_arr,api_data_tag_num,
+    api_visit_num,api_no_repeat_data_volume,api_src_domain_num
+    )
+    SELECT
+      t1.risk_fragility_id AS risk_fragility_id,
+      t1.policy_fragility_id AS policy_fragility_id,
+      t1.policy_fragility_name AS policy_fragility_name,
+      t1.policy_fragility_level AS policy_fragility_level,
+      toUnixTimestamp(t1.discover_time) AS discover_time,
+      toUnixTimestamp(t1.last_active_time) AS last_active_time,
+      t3.api_id AS api_id,
+      t2.app_status AS app_status,
+      t3.api_path AS api_path,
+      t2.app_id::Int64 AS app_id,
+      t2.app_name_view AS app_name_view,
+      t1.risk_fragility_curr_handle_status AS risk_fragility_curr_handle_status,
+      t1.risk_fragility_rsp_success AS risk_fragility_rsp_success,
+      t1.ai_interpretation_is_malicious AS ai_interpretation_is_malicious,
+      t1.ai_interpretation_is_success AS ai_interpretation_is_success,
+      arrayFilter(x -> x != '' and trimBoth(x) != '', splitByChar(',',coalesce(t3.api_src_domain,''))) AS api_src_domain_arr,
+      arrayFilter(x -> x != '' and trimBoth(x) != '', splitByChar(',',coalesce(t3.api_dest_domain,''))) AS api_dest_domain_arr,
+      arrayFilter(x -> x != '' and trimBoth(x) != '', splitByChar(',',coalesce(t3.req_data_tag_name,''))) AS req_data_tag_name_arr,
+      arrayFilter(x -> x != '' and trimBoth(x) != '', splitByChar(',',coalesce(t3.rsp_data_tag_name,''))) AS rsp_data_tag_name_arr,
+      length(arrayDistinct(arrayConcat(req_data_tag_name_arr, rsp_data_tag_name_arr))) AS api_data_tag_num,
+      t3.api_visit_num api_visit_num,
+      t3.api_no_repeat_data_volume,
+      length(arrayIntersect((select array_agg(ip_dict_id::text) from t_dict_ip), api_src_domain_arr)) AS api_src_domain_num
+    FROM pg.t_risk_fragility t1
+     LEFT JOIN pg.t_res_app t2 ON t1.app_id = t2.app_id
+     LEFT JOIN pg.t_res_api t3 ON t1.api_id = t3.api_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds) and @cn.hutool.core.collection.CollUtil@isEmpty(apiIds) and @cn.hutool.core.collection.CollUtil@isEmpty(riskFragilityIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t1.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="apiIds" open="AND t1.api_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="riskFragilityIds" open="AND t1.risk_fragility_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertRportRiskApiBehaviorRiskIncreasingConfirmedTrend">
+    INSERT INTO report_risk_api_behavior_risk_increasing_confirmed_trend(
+    app_id,trend_value,trend_time
+    )
+    SELECT
+      app_id,
+      sum(increasing_num) trend_value,
+      toUnixTimestamp(toStartOfInterval(statistics_date, INTERVAL 1 HOUR)) AS trend_time
+    FROM pg.t_risk_behavior_confirmed_num_record
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY trend_time,app_id
+  </insert>
+
+  <insert id="insertRiskApiFragilityRiskIncreasingRepairedTrend">
+    INSERT INTO report_risk_api_fragility_risk_increasing_repaired_trend(
+      app_id,trend_value,trend_time
+    )
+    SELECT
+      app_id,
+    sum(increasing_num) trend_value,
+    toUnixTimestamp(toStartOfInterval(statistics_date, INTERVAL 1 HOUR)) trend_time
+    FROM pg.t_risk_fragility_repaired_num_record
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY trend_time,app_id
+  </insert>
+
+  <insert id="insertReportRiskBehavior">
+  INSERT INTO report_risk_behavior(
+    app_id,policy_behavior_name,policy_behavior_level,risk_behavior_body_info,
+    risk_behavior_body_class,discover_time,last_active_time,risk_policy_num
+  )
+  SELECT
+    t2.app_id, t1.policy_behavior_name, t1.policy_behavior_level,
+    CAST(risk_behavior_body_info, 'TEXT') AS risk_behavior_body_info,
+    risk_behavior_body_class,
+    toUnixTimestamp(toStartOfInterval(discover_time, toIntervalHour(1))) AS discover_time,
+    toUnixTimestamp(toStartOfInterval(last_active_time, toIntervalHour(1))) AS last_active_time,
+    countDistinct(t1.risk_behavior_id) AS risk_policy_num
+  FROM pg.t_risk_behavior AS t1
+  LEFT JOIN pg.t_risk_behavior_ip_port_relation AS t2 ON t2.risk_behavior_id = t1.risk_behavior_id
+  <where>
+    AND t1.risk_behavior_curr_handle_status != 'excluded'
+    <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+      -- 绝对不允许入参为空
+      AND 1=0
+    </if>
+    <foreach collection="appIds" open="AND t2.app_id IN (" item="i" separator="," close=")">
+      #{i}
+    </foreach>
+  </where>
+  GROUP BY app_id, policy_behavior_name, policy_behavior_level, risk_behavior_body_info, risk_behavior_body_class, discover_time, last_active_time
+  </insert>
+
+  <insert id="insertReportRiskBehaviorDistribution">
+  INSERT INTO  report_risk_behavior_distribution(
+    risk_behavior_id,policy_behavior_id,policy_behavior_name,policy_behavior_level,risk_behavior_curr_handle_status,
+    app_id,app_name_view,app_status,dip_port,api_id,api_path,policy_behavior_risk_type,risk_behavior_body_class,
+    risk_behavior_body_info,risk_behavior_body_ip,risk_behavior_body_account_name,ai_interpretation_analysis_conclusion,
+    risk_behavior_req_data_tag_name_arr,risk_behavior_rsp_data_tag_name_arr,discover_time,last_active_time
+  )
+  SELECT
+    t1.risk_behavior_id AS risk_behavior_id,
+    t1.policy_behavior_id AS policy_behavior_id,
+    t1.policy_behavior_name AS policy_behavior_name,
+    t1.policy_behavior_level AS policy_behavior_level,
+    t1.risk_behavior_curr_handle_status AS risk_behavior_curr_handle_status,
+    t4.app_id AS app_id,
+    t4.app_name_view AS app_name_view,
+    t4.app_status AS app_status,
+    concat(t2.app_ip, '_', t2.app_port) AS dip_port,
+    t7.api_id AS api_id,
+    t7.api_path AS api_path,
+    t5.policy_behavior_risk_type AS policy_behavior_risk_type,
+    t1.risk_behavior_body_class AS risk_behavior_body_class,
+    t1.risk_behavior_body_info AS risk_behavior_body_info,
+    JSONExtractString(risk_behavior_body_info, 'ip') AS risk_behavior_body_ip,
+    JSONExtractString(risk_behavior_body_info, 'accountName') AS risk_behavior_body_account_name,
+    t1.ai_interpretation_analysis_conclusion AS ai_interpretation_analysis_conclusion,
+    arrayFilter(x -> x != '' and trimBoth(x) != '', splitByChar(',', ifNull(t1.risk_behavior_req_data_tag_name, ''))) AS risk_behavior_req_data_tag_name_arr,
+    arrayFilter(x -> x != '' and trimBoth(x) != '', splitByChar(',', ifNull(t1.risk_behavior_rsp_data_tag_name, ''))) AS risk_behavior_rsp_data_tag_name_arr,
+    toUnixTimestamp(t1.discover_time) AS discover_time,
+    toUnixTimestamp(t1.last_active_time) AS last_active_time
+  FROM pg.t_risk_behavior t1
+         LEFT JOIN pg.t_risk_behavior_ip_port_relation t2 ON t1.risk_behavior_id = t2.risk_behavior_id
+         LEFT JOIN pg.t_res_app t4 ON t2.app_id = t4.app_id
+         LEFT JOIN pg.t_policy_behavior t5 ON t1.policy_behavior_id = t5.policy_behavior_id
+         LEFT JOIN pg.t_risk_behavior_res_api_relation t6 ON t6.risk_behavior_id = t1.risk_behavior_id
+         LEFT JOIN pg.t_res_api t7 ON t7.api_id = t6.api_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds) and @cn.hutool.core.collection.CollUtil@isEmpty(apiIds) and @cn.hutool.core.collection.CollUtil@isEmpty(riskBehaviorIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t4.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="apiIds" open="AND t7.api_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="riskBehaviorIds" open="AND t1.risk_behavior_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </insert>
+
+  <insert id="insertReportRiskFragility">
+    INSERT INTO report_risk_fragility(
+    app_id, api_id, policy_fragility_level, policy_fragility_name,
+    discover_time,last_active_time,risk_policy_num,risk_policy_repaired_num
+    )
+    SELECT
+      app_id, api_id, policy_fragility_level, policy_fragility_name,
+      toUnixTimestamp(toStartOfInterval(discover_time, toIntervalHour(1))) AS discover_time,
+      toUnixTimestamp(toStartOfInterval(last_active_time, toIntervalHour(1))) AS last_active_time,
+      countDistinct(risk_fragility_id) AS risk_policy_num,
+      sum(multiIf(risk_fragility_curr_handle_status = 'repaired',1,0)) AS risk_policy_repaired_num
+    FROM pg.t_risk_fragility
+    <where>
+      AND risk_fragility_curr_handle_status != 'excluded'
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds) and @cn.hutool.core.collection.CollUtil@isEmpty(apiIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="apiIds" open="AND api_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    GROUP BY app_id, api_id, policy_fragility_level, policy_fragility_name, discover_time, last_active_time
+  </insert>
+
+  <delete id="deleteResApp">
+    DELETE FROM t_res_app
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteResApi">
+    DELETE FROM t_res_api
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteRiskBehaviorIpPortRelation">
+    DELETE FROM t_risk_behavior_ip_port_relation
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+
+  </delete>
+
+  <delete id="deleteResAppFileRelate">
+    DELETE FROM t_res_app_file_relate
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteResAccount">
+    DELETE FROM t_res_account
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteRiskFragility">
+    DELETE FROM t_risk_fragility
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteRiskBehavior">
+    DELETE FROM t_risk_behavior
+    WHERE risk_behavior_id IN (
+      SELECT t2.risk_behavior_id
+      FROM t_risk_behavior_ip_port_relation t2
+      <where>
+        <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+          -- 绝对不允许入参为空
+          AND 1=0
+        </if>
+        <foreach collection="appIds" open="AND t2.app_id IN (" item="i" separator="," close=")">
+          #{i}
+        </foreach>
+      </where>
+    )
+  </delete>
+
+  <delete id="deleteRiskBehaviorApiRelation">
+    DELETE FROM t_risk_behavior_res_api_relation
+    WHERE risk_behavior_res_api_relation_id IN (
+    SELECT t4.risk_behavior_res_api_relation_id
+    FROM t_risk_behavior_ip_port_relation t2
+    JOIN t_risk_behavior t3 ON t3.risk_behavior_id = t2.risk_behavior_id
+    JOIN t_risk_behavior_res_api_relation t4 ON t4.risk_behavior_id = t2.risk_behavior_id
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND t2.app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+    )
+  </delete>
+
+  <delete id="deleteReportRiskFragilityDistribution">
+    DELETE FROM report_risk_fragility_distribution
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds) and @cn.hutool.core.collection.CollUtil@isEmpty(apiIds) and @cn.hutool.core.collection.CollUtil@isEmpty(riskFragilityIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="apiIds" open="AND api_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="riskFragilityIds" open="AND risk_fragility_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteRportRiskApiBehaviorRiskIncreasingConfirmedTrend">
+  DELETE FROM report_risk_api_behavior_risk_increasing_confirmed_trend
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteRiskApiFragilityRiskIncreasingRepairedTrend">
+    DELETE FROM report_risk_api_fragility_risk_increasing_repaired_trend
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteReportRiskBehavior">
+    DELETE FROM report_risk_behavior
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteReportRiskBehaviorDistribution">
+    DELETE FROM report_risk_behavior_distribution
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds) and @cn.hutool.core.collection.CollUtil@isEmpty(apiIds) and @cn.hutool.core.collection.CollUtil@isEmpty(riskBehaviorIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="apiIds" open="AND api_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="riskBehaviorIds" open="AND risk_behavior_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+  <delete id="deleteReportRiskFragility">
+    DELETE FROM report_risk_fragility
+    <where>
+      <if test="@cn.hutool.core.collection.CollUtil@isEmpty(appIds) and @cn.hutool.core.collection.CollUtil@isEmpty(apiIds)">
+        -- 绝对不允许入参为空
+        AND 1=0
+      </if>
+      <foreach collection="appIds" open="AND app_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+      <foreach collection="apiIds" open="AND api_id IN (" item="i" separator="," close=")">
+        #{i}
+      </foreach>
+    </where>
+  </delete>
+
+</mapper>

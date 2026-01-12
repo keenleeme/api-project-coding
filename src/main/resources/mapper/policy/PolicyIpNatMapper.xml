@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.policy.ipNat.mapper.PolicyIpNatMapper">
+  <select id="findPolicyIpNatPage"
+    resultType="com.dbappsecurity.aas.module.policy.ipNat.entity.PolicyIpNatVO">
+    SELECT
+    policy_ip_nat_id,
+    policy_ip_nat_xff_key,
+    policy_ip_nat_place,
+    policy_ip_nat_status,
+    policy_ip_nat_priority,
+    policy_ip_nat_ip_filter,
+    policy_ip_nat_source
+    FROM t_policy_ip_nat
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyIpNatId,',',0, true, true)"
+        open="AND policy_ip_nat_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyIpNatStatus,',',0, true, true)"
+        open="AND policy_ip_nat_status IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.policyIpNatSource,',',0, true, true)"
+        open="AND policy_ip_nat_source IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.policyIpNatXffKey)">
+        AND policy_ip_nat_xff_key LIKE CONCAT('%',#{query.policyIpNatXffKey}::TEXT,'%')
+      </if>
+    </where>
+  </select>
+</mapper>

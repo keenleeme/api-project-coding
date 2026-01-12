@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.system.alarm.mapper.SystemAlarmMapper">
+  <select id="findSystemAlarmPage"
+    resultType="com.dbappsecurity.aas.module.system.alarm.entity.SystemAlarmVO">
+    SELECT
+    t1.*
+    FROM t_system_alarm t1
+    <where>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.systemAlarmId,',',0, true, true)"
+        open="AND t1.system_alarm_id IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.systemAlarmLevel,',',0, true, true)"
+        open="AND t1.system_alarm_level IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.systemAlarmType,',',0, true, true)"
+        open="AND t1.system_alarm_type IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <foreach collection="@cn.hutool.core.text.CharSequenceUtil@split(query.systemAlarmCheck,',',0, true, true)"
+        open="AND t1.system_alarm_check IN(" separator="," close=")" item="i">
+        #{i}
+      </foreach>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.systemAlarmComponent)">
+        AND t1.system_alarm_component LIKE CONCAT('%',#{query.systemAlarmComponent}::TEXT,'%')
+      </if>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(query.systemAlarmDesc)">
+        AND t1.system_alarm_desc LIKE CONCAT('%',#{query.systemAlarmDesc}::TEXT,'%')
+      </if>
+      <if test="query.systemAlarmTimeStart and query.systemAlarmTimeEnd">
+        AND t1.system_alarm_time BETWEEN #{query.systemAlarmTimeStart} AND #{query.systemAlarmTimeEnd}
+      </if>
+    </where>
+    ORDER BY t1.create_time DESC
+  </select>
+</mapper>

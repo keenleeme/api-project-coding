@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--当前配置文件将屏蔽TesseractOCRParser解析的调用，即不进行OCR解析-->
+<properties>
+  <parsers>
+    <parser class="org.apache.tika.parser.DefaultParser">
+      <mime-exclude>image/ocr-png</mime-exclude>
+      <mime-exclude>image/ocr-jpeg</mime-exclude>
+      <mime-exclude>image/ocr-tiff</mime-exclude>
+      <mime-exclude>image/ocr-bmp</mime-exclude>
+      <mime-exclude>image/ocr-gif</mime-exclude>
+      <mime-exclude>image/jp2</mime-exclude>
+      <mime-exclude>image/jpx</mime-exclude>
+      <mime-exclude>image/x-portable-pixmap</mime-exclude>
+      <mime-exclude>image/ocr-jp2</mime-exclude>
+      <mime-exclude>image/ocr-jpx</mime-exclude>
+      <mime-exclude>image/ocr-x-portable-pixmap</mime-exclude>
+    </parser>
+    <parser class="org.apache.tika.parser.EmptyParser">
+      <mime>image/ocr-png</mime>
+      <mime>image/ocr-jpeg</mime>
+      <mime>image/ocr-tiff</mime>
+      <mime>image/ocr-bmp</mime>
+      <mime>image/ocr-gif</mime>
+      <mime>image/jp2</mime>
+      <mime>image/jpx</mime>
+      <mime>image/x-portable-pixmap</mime>
+      <mime>image/ocr-jp2</mime>
+      <mime>image/ocr-jpx</mime>
+      <mime>image/ocr-x-portable-pixmap</mime>
+    </parser>
+  </parsers>
+</properties>
+

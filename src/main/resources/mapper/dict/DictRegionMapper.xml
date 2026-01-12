@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.dbappsecurity.aas.module.dict.region.mapper.DictRegionMapper">
+
+  <select id="findDictRegionSelector" resultType="com.dbappsecurity.aas.module.dict.region.entity.DictSelectVO">
+    select
+      region_dict_name dictSelectKey,
+      region_dict_name dictSelectValue
+    from t_dict_region
+    <where>
+      <if test="@cn.hutool.core.text.CharSequenceUtil@isNotBlank(regionDictName)">
+        region_dict_name LIKE CONCAT('%', #{regionDictName}::TEXT, '%')
+      </if>
+    </where>
+    ORDER BY region_dict_id
+  </select>
+
+</mapper>

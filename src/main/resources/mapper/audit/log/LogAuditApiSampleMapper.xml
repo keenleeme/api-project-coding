@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dbappsecurity.aas.module.audit.log.mapper.LogAuditApiSampleMapper">
+
+  <!-- 通用查询映射结果 -->
+  <resultMap id="BaseResultMap" type="com.dbappsecurity.aas.module.audit.log.entity.LogAuditApiSample">
+    <id column="audit_id" property="auditId" />
+    <result column="event_time" property="eventTime" />
+    <result column="app_id" property="appId" />
+    <result column="api_id" property="apiId" />
+    <result column="proto_trans" property="protoTrans" />
+    <result column="proto_app" property="protoApp" />
+    <result column="ethx" property="ethx" />
+    <result column="session_id" property="sessionId" />
+    <result column="vlan_id" property="vlanId" />
+    <result column="smac" property="smac" />
+    <result column="dmac" property="dmac" />
+    <result column="sip" property="sip" />
+    <result column="src_trans_ip" property="srcTransIp" />
+    <result column="src_ip_domain" property="srcIpDomain" />
+    <result column="dest_ip_domain" property="destIpDomain" />
+    <result column="dip" property="dip" />
+    <result column="sport" property="sport" />
+    <result column="dport" property="dport" />
+    <result column="http_method" property="httpMethod" />
+    <result column="req_domain" property="reqDomain" />
+    <result column="req_url" property="reqUrl" />
+    <result column="user_agent" property="userAgent" />
+    <result column="xff" property="xff" />
+    <result column="content_type" property="contentType" />
+    <result column="login_user" property="loginUser" />
+    <result column="apiPathSegments" property="apiPathSegments"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler" />
+    <result column="api_type" property="apiType" />
+    <result column="req_len" property="reqLen" />
+    <result column="rsp_len" property="rspLen" />
+    <result column="req_line" property="reqLine" />
+    <result column="rsp_line" property="rspLine" />
+    <result column="reqHeaderAll" property="reqHeaderAll"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler" />
+    <result column="rspHeaderAll" property="rspHeaderAll"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler" />
+    <result column="req_body" property="reqBody" />
+    <result column="rsp_body" property="rspBody" />
+    <result column="rsp_code" property="rspCode" />
+    <result column="rsp_time" property="rspTime" />
+    <result column="is_alarm" property="isAlarm" />
+    <result column="rsp_success" property="rspSuccess" />
+    <result column="dataTagLevel" property="dataTagLevel"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler" />
+    <result column="data_level" property="dataLevel" />
+    <result column="tenant_id" property="tenantId" />
+    <result column="file_name_all" property="fileNameAll" />
+    <result column="file_md5_all" property="fileMd5All" />
+    <result column="file_id_all" property="fileIdAll" />
+    <result column="reqDataTagNameAll" property="reqDataTagNameAll"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.StringToListTypeHandler" />
+    <result column="rspDataTagNameAll" property="rspDataTagNameAll"
+      typeHandler="com.dbappsecurity.aas.module.audit.log.entity.json.StringToListTypeHandler" />
+    <result column="api_sample_display" property="apiSampleDisplay" />
+    <result column="file_upload_num" property="fileUploadNum" />
+    <result column="file_download_num" property="fileDownloadNum" />
+    <result column="is_api_audit" property="isApiAudit" />
+    <result column="ext1" property="ext1" />
+    <result column="ext2" property="ext2" />
+    <result column="ext3" property="ext3" />
+    <result column="ext4" property="ext4" />
+    <result column="ext5" property="ext5" />
+    <result column="ext6" property="ext6" />
+    <result column="ext7" property="ext7" />
+    <result column="dip_port" property="dipPort" />
+    <result column="event_time_fmt" property="eventTimeFmt" />
+    <result column="data_tag_num" property="dataTagNum" />
+    <result column="create_time" property="createTime" />
+  </resultMap>
+
+  <!-- 通用查询结果列 -->
+  <sql id="Base_Column_List">
+    audit_id, event_time, app_id, api_id, proto_trans, proto_app, ethx, session_id, vlan_id, smac, dmac, sip, src_trans_ip, dip, sport, dport, http_method, req_domain, req_url, user_agent, xff, content_type, login_user, api_path_segments, api_type, req_len, rsp_len, req_line, rsp_line, req_header_all, rsp_header_all, req_body, rsp_body, rsp_code, rsp_time, is_alarm, rsp_success, data_tag_level, data_level, tenant_id, file_name_all, file_md5_all, file_id_all, req_data_tag_name_all, rsp_data_tag_name_all, api_sample_display, file_upload_num, file_download_num, is_api_audit, ext1, ext2, ext3, ext4, ext5, ext6, ext7, dip_port, event_time_fmt, data_tag_num, create_time
+  </sql>
+
+  <!-- 批量插入 -->
+  <insert id="batchAsyncInsert" parameterType="java.util.List">
+    INSERT INTO log_audit_api_sample (
+    audit_id, event_time, app_id, api_id, proto_trans, proto_app, ethx, session_id, vlan_id,
+    smac, dmac, sip,src_ip_domain, src_trans_ip, dip,dest_ip_domain, sport, dport, http_method, req_domain, req_url,
+    user_agent,
+    xff, content_type, login_user, api_path_segments, api_type, req_len, rsp_len, req_line, rsp_line,
+    req_header_all, rsp_header_all, req_body, rsp_body, rsp_code, rsp_time, is_alarm, rsp_success, data_tag_level,
+    data_level, data_tag_hit_details, data_tag_name_id_relation, tenant_id, req_data_tag_name_all,
+    rsp_data_tag_name_all,
+    api_sample_display, is_api_audit, data_tag_num
+    )
+    SETTINGS async_insert=1, wait_for_async_insert=0, async_insert_busy_timeout_ms=60000
+    VALUES
+    <foreach collection="list" item="item" separator=",">
+      (
+      #{item.auditId},
+      #{item.eventTime},
+      #{item.appId},
+      #{item.apiId},
+      #{item.protoTrans},
+      #{item.protoApp},
+      #{item.ethx},
+      #{item.sessionId},
+      #{item.vlanId},
+      #{item.smac},
+      #{item.dmac},
+      #{item.sip},
+      #{item.srcIpDomain},
+      #{item.srcTransIp},
+      #{item.dip},
+      #{item.destIpDomain},
+      #{item.sport},
+      #{item.dport},
+      #{item.httpMethod},
+      #{item.reqDomain},
+      #{item.reqUrl},
+      #{item.userAgent},
+      #{item.xff},
+      #{item.contentType},
+      #{item.loginUser},
+      #{item.apiPathSegments,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.apiType},
+      #{item.reqLen},
+      #{item.rspLen},
+      #{item.reqLine},
+      #{item.rspLine},
+      #{item.reqHeaderAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.rspHeaderAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.reqBody},
+      #{item.rspBody},
+      #{item.rspCode},
+      #{item.rspTime},
+      #{item.isAlarm},
+      #{item.rspSuccess},
+      #{item.dataTagLevel,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.dataLevel},
+      #{item.dataTagHitDetails,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.dataTagNameIdRelation,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.tenantId},
+      #{item.reqDataTagNameAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToListTypeHandler},
+      #{item.rspDataTagNameAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToListTypeHandler},
+      #{item.apiSampleDisplay},
+      #{item.isApiAudit},
+      #{item.dataTagNum}
+      )
+    </foreach>
+  </insert>
+
+  <insert id="batchInsert" parameterType="java.util.List">
+    INSERT INTO log_audit_api_sample (
+    audit_id, event_time, app_id, api_id, proto_trans, proto_app, ethx, session_id, vlan_id,
+    smac, dmac, sip,src_ip_domain, src_trans_ip, dip,dest_ip_domain, sport, dport, http_method, req_domain, req_url,
+    user_agent,
+    xff, content_type, login_user, api_path_segments, api_type, req_len, rsp_len, req_line, rsp_line,
+    req_header_all, rsp_header_all, req_body, rsp_body, rsp_code, rsp_time, is_alarm, rsp_success, data_tag_level,
+    data_level, data_tag_hit_details, data_tag_name_id_relation, tenant_id, req_data_tag_name_all,
+    rsp_data_tag_name_all,
+    api_sample_display, is_api_audit, data_tag_num
+    )
+    VALUES
+    <foreach collection="list" item="item" separator=",">
+      (
+      #{item.auditId},
+      #{item.eventTime},
+      #{item.appId},
+      #{item.apiId},
+      #{item.protoTrans},
+      #{item.protoApp},
+      #{item.ethx},
+      #{item.sessionId},
+      #{item.vlanId},
+      #{item.smac},
+      #{item.dmac},
+      #{item.sip},
+      #{item.srcIpDomain},
+      #{item.srcTransIp},
+      #{item.dip},
+      #{item.destIpDomain},
+      #{item.sport},
+      #{item.dport},
+      #{item.httpMethod},
+      #{item.reqDomain},
+      #{item.reqUrl},
+      #{item.userAgent},
+      #{item.xff},
+      #{item.contentType},
+      #{item.loginUser},
+      #{item.apiPathSegments,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.apiType},
+      #{item.reqLen},
+      #{item.rspLen},
+      #{item.reqLine},
+      #{item.rspLine},
+      #{item.reqHeaderAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.rspHeaderAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.reqBody},
+      #{item.rspBody},
+      #{item.rspCode},
+      #{item.rspTime},
+      #{item.isAlarm},
+      #{item.rspSuccess},
+      #{item.dataTagLevel,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.dataLevel},
+      #{item.dataTagHitDetails,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.dataTagNameIdRelation,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToMapTypeHandler},
+      #{item.tenantId},
+      #{item.reqDataTagNameAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToListTypeHandler},
+      #{item.rspDataTagNameAll,typeHandler=com.dbappsecurity.aas.module.audit.log.entity.json.StringToListTypeHandler},
+      #{item.apiSampleDisplay},
+      #{item.isApiAudit},
+      #{item.dataTagNum}
+      )
+    </foreach>
+  </insert>
+
+  <!-- 根据API ID查询记录数量 -->
+  <select id="countByApiId" resultType="int">
+    SELECT COUNT(*)
+    FROM log_audit_api_sample
+    WHERE api_id = #{apiId}
+  </select>
+
+  <select id="getAuditLogApiSample" resultType="com.dbappsecurity.aas.module.audit.log.entity.LogAuditApiSampleVO">
+    SELECT audit_id                                AS auditLogId,
+           event_time,
+           app_id,
+           CASE
+             WHEN (app_id IS NOT NULL AND app_id != 0)
+               THEN dictGetOrNull(dict_res_app_by_app_id, 'app_name', app_id)
+             ELSE dictGetOrNull(dict_res_app, 'app_name', (dip, dport))
+             END                                   AS app_name,
+           api_id,
+           api_path,
+           api_type,
+           req_url,
+           http_method,
+           session_id,
+           toJSONString(data_tag_level)            AS dataTagLevelStr,
+           toJSONString(req_data_tag_name_all)     AS reqDataTagNameList,
+           toJSONString(rsp_data_tag_name_all)     AS rspDataTagNameList,
+           data_level,
+           toJSONString(data_tag_name_id_relation) AS dataTagNameIdRelationStr,
+           api_sample_display,
+           sip,
+           smac,
+           sport,
+           src_trans_ip,
+           login_user,
+           ethx,
+           proto_app,
+           proto_trans,
+           vlan_id,
+           req_line,
+           toJSONString(req_header_all)            AS reqHeaderAllStr,
+           req_domain,
+           req_len,
+           req_body,
+           dip,
+           dmac,
+           dport,
+           rsp_line,
+           rsp_len,
+           toJSONString(rsp_header_all)            AS rspHeaderAllStr,
+           rsp_body,
+           rsp_time,
+           rsp_success,
+           rsp_code,
+           tenant_id,
+           xff,
+           user_agent,
+           is_alarm,
+           is_api_audit,
+           toJSONString(file_name_all)             AS fileNameAll,
+           toJSONString(file_id_all)               AS fileIdAll,
+           toJSONString(file_md5_all)              AS fileMd5All
+    FROM log_audit_api_sample
+    where api_id = #{apiId}
+    order by event_time
+    LIMIT 1
+  </select>
+
+  <select id="getLatestAuditLogByApiId" resultMap="BaseResultMap">
+    SELECT
+    audit_id,
+    event_time,
+    app_id,
+    app_name,
+    api_path,
+    api_type,
+    toJSONString(api_path_segments) apiPathSegments,
+    req_url,
+    http_method,
+    session_id,
+    toJSONString(data_tag_level) AS dataTagLevel,
+    toJSONString(req_data_tag_name_all) AS reqDataTagNameAll,
+    toJSONString(rsp_data_tag_name_all) AS rspDataTagNameAll,
+    data_level,
+    toJSONString(data_tag_name_id_relation) AS dataTagNameIdRelation,
+    api_sample_display,
+    sip,
+    smac,
+    sport,
+    src_trans_ip,
+    src_ip_domain,
+    dest_ip_domain,
+    login_user,
+    content_type,
+    ethx,
+    proto_app,
+    proto_trans,
+    vlan_id,
+    req_line,
+    toJSONString(req_header_all) AS reqHeaderAll,
+    req_domain,
+    req_len,
+    req_body,
+    dip,
+    dmac,
+    dport,
+    rsp_line,
+    rsp_len,
+    toJSONString(rsp_header_all) AS rspHeaderAll,
+    rsp_body,
+    rsp_time,
+    rsp_success,
+    rsp_code,
+    tenant_id,
+    xff,
+    user_agent,
+    is_alarm,
+    is_api_audit,
+    data_tag_num,
+    file_name_all,
+    file_id_all,
+    file_md5_all
+    FROM log_audit t1
+    <where>
+      <if test="@cn.hutool.core.collection.CollectionUtil@isNotEmpty(query.apiPathQueryConditionList)">
+        <if test="query.apiPathQueryConditionList[0].isApiAudit == -1">
+          AND t1.is_api_audit = -1
+        </if>
+        AND t1.is_api_audit = #{query.apiPathQueryConditionList[0].isApiAudit}
+        AND
+        <foreach collection="query.apiPathQueryConditionList" open="(" item="i" separator="OR" close=")">
+          (
+            <foreach collection="i.resIds" item="apiId" open="t1.api_id IN(" separator="," close=")">
+              #{apiId}
+            </foreach>
+            OR
+            (
+              t1.api_id = 0
+              AND
+              (
+                t1.http_method = #{i.httpMethod}
+                AND (
+                  <foreach collection="i.appIdQueryCondition.appIds" item="iii" open="t1.app_id IN(" separator="," close=")">
+                    #{iii}
+                  </foreach>
+                  OR ((t1.app_id = 0 OR t1.app_id IS NULL)
+                    <foreach collection="i.appIdQueryCondition.appIpPorts" open="AND t1.dip_port IN (" item="ii" separator=","
+                      close=")">
+                      #{ii.ipPortSearch}
+                    </foreach>
+                  )
+                )
+                <choose>
+                  <when
+                    test="i.apiPathSegments != null and i.apiPathSegments == '{}' and i.apiPthLength != null and i.apiPthLength == 0">
+                    AND t1.api_path_segments = #{i.apiPathSegments}
+                  </when>
+                  <otherwise>
+                    <foreach collection="@cn.hutool.json.JSONUtil@toBean(i.apiPathSegments,@java.util.Map@class).entrySet()"
+                      index="key" item="value"
+                      open="AND (" separator="AND" close=")">
+                      t1.api_path_segments[#{key}] = #{value}
+                    </foreach>
+                    <if test="@cn.hutool.core.util.ObjectUtil@isNotNull(i.apiPthLength)">
+                      AND #{i.apiPthLength} = length(mapKeys(t1.api_path_segments))
+                    </if>
+                  </otherwise>
+                </choose>
+              )
+            )
+          )
+        </foreach>
+      </if>
+    </where>
+    order by event_time desc
+    LIMIT 1
+  </select>
+
+</mapper>
